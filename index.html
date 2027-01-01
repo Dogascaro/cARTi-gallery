@@ -1,0 +1,3599 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>C[art]i Gallery</title>
+<meta name="description" content="Galeri seni 3D neo-ekspresionis berisi 46 lukisan coretan liar, dijelajahi bersama Ucup.">
+<style>
+@font-face{font-family:"Permanent Marker";src:url("assets/identity/permanent-marker.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Bricolage Grotesque";src:url("assets/identity/bricolage.woff2") format("woff2");font-weight:400 800;font-display:swap}
+/* UI bersih minimal: fokus lukisan. Ruangan 3D tetap neo-ekspresionis. */
+:root{--ink:#f4f1ea;--ink-dim:rgba(244,241,234,.68);--panel:rgba(18,16,14,.66);--panel-solid:rgba(24,21,18,.96);--line:rgba(244,241,234,.16);--accent:#e0a458}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#141210;color:var(--ink);font-family:ui-sans-system,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+button{font:inherit;cursor:pointer;color:inherit}
+.hidden{display:none!important}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+/* --- HUD atas: denah mini + ruangan (kiri), aksi (kanan) --- */
+#topBar{position:absolute;top:calc(12px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));right:calc(14px + env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#topLeft{display:flex;flex-direction:column;gap:5px;width:172px}
+#minimapWrap{pointer-events:auto;display:flex;align-items:center;width:100%;min-height:46px;background:transparent;border:0;padding:0;box-shadow:none;color:inherit}
+#minimap{display:block;width:172px;height:46px;margin:0}
+#roomLabel{width:172px;margin:0;font-size:11px;font-weight:600;color:var(--ink);line-height:1.4;text-shadow:0 1px 6px rgba(0,0,0,.85),0 0 3px rgba(0,0,0,.7)}
+#hudButtons{display:flex;gap:8px;pointer-events:auto}
+#hudButtons button{display:inline-flex;align-items:center;gap:7px;background:var(--panel);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:999px;padding:10px 17px;min-height:46px;font-size:14px;font-weight:600;color:var(--ink);box-shadow:0 8px 22px rgba(0,0,0,.3);transition:transform .15s ease-out,background-color .15s ease-out}
+#hudButtons button svg{width:17px;height:17px;flex:none}
+#hudButtons #catalogBtn{background:var(--ink);color:#171410;border-color:var(--ink)}
+#hudButtons button:active,.detailNav button:active,#actionButtons button:active{transform:scale(.96)}
+#roomToast{position:absolute;bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));left:50%;transform:translate(-50%,8px);background:rgba(18,16,14,.78);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:999px;padding:10px 20px;font-size:14px;font-weight:600;opacity:0;transition:opacity .3s ease-out,transform .3s ease-out;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+#roomToast.show{opacity:1;transform:translate(-50%,0)}
+#hint{position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));max-width:min(430px,calc(100vw - 190px));font-size:12.5px;line-height:1.45;background:rgba(18,16,14,.55);backdrop-filter:blur(8px);border:1px solid rgba(244,241,234,.1);border-radius:999px;padding:8px 15px;color:rgba(244,241,234,.88);transition:opacity .8s ease-out;pointer-events:none}
+#hint.faded{opacity:0}
+/* --- Joystick melayang: muncul di titik sentuh, hilang saat lepas --- */
+#joystick{position:fixed;left:0;top:0;width:118px;height:118px;border-radius:50%;background:rgba(20,17,14,.34);border:1.5px solid rgba(244,241,234,.42);box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 0 0 1px rgba(0,0,0,.18);pointer-events:none;touch-action:none;opacity:0;transform:translate(-50%,-50%) scale(.88);transition:opacity .16s ease-out,transform .16s ease-out;z-index:6}
+#joystick.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#joystick::before,#joystick::after{content:"";position:absolute;background:rgba(244,241,234,.2)}
+#joystick::before{left:50%;top:15px;bottom:15px;width:1px}
+#joystick::after{top:50%;left:15px;right:15px;height:1px}
+#stick{position:absolute;left:50%;top:50%;width:50px;height:50px;border-radius:50%;background:rgba(244,241,234,.94);box-shadow:0 6px 18px rgba(0,0,0,.4);transform:translate(-50%,-50%);z-index:1}
+/* --- Aksi kanan bawah --- */
+#actionButtons{position:absolute;right:calc(16px + env(safe-area-inset-right));bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:flex;flex-direction:column;align-items:flex-end;gap:9px;pointer-events:auto}
+#actionButtons button{background:var(--panel);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:999px;padding:11px 20px;font-size:14.5px;font-weight:600;min-height:48px;color:var(--ink);box-shadow:0 8px 22px rgba(0,0,0,.3);transition:transform .15s ease-out}
+#waveBtn{background:var(--ink);color:#171410;border-color:var(--ink);min-width:112px}
+/* --- Chip fokus lukisan --- */
+#focusChip{position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateY(10px);display:flex;align-items:center;gap:6px;background:rgba(18,16,14,.8);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:20px;padding:6px 6px 6px 14px;box-shadow:0 14px 36px rgba(0,0,0,.45);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease-out,transform .25s ease-out,visibility .25s;max-width:min(400px,calc(100vw - 210px))}
+#focusChip.show{opacity:1;visibility:visible;transform:translateY(0);pointer-events:auto}
+#focusChipText{font-size:14px;font-weight:700;line-height:1.3;white-space:nowrap;min-width:0}
+#focusChipText small{display:block;font-size:12px;font-weight:600;color:var(--accent);line-height:1.3;margin-top:1px}
+#focusOpenBtn{background:var(--ink);color:#171410;border:0;border-radius:999px;padding:10px 16px;min-height:44px;font-size:13.5px;font-weight:700;flex:none}
+#focusCloseBtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(244,241,234,.08);color:var(--ink);font-size:20px;line-height:1;flex:none}
+#focusOpenBtn:active,#focusCloseBtn:active{transform:scale(.96)}
+/* --- Sheet denah gedung --- */
+#planBackdrop{position:fixed;inset:0;z-index:54;background:rgba(10,8,6,.55);backdrop-filter:blur(3px)}
+.sheet{position:fixed;z-index:55;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,calc(100vw - 32px));max-height:calc(100dvh - 40px);overflow:auto;overscroll-behavior:contain;background:var(--panel-solid);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:24px;padding:0 22px 22px;color:var(--ink);box-shadow:0 28px 70px rgba(0,0,0,.55)}
+.sheetHead{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;background:var(--panel-solid);padding:20px 0 12px}
+.overlayHead{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.sheet h2,.overlay h2{margin:0;font-family:"Bricolage Grotesque",ui-sans-system,sans-serif;font-size:27px;font-weight:750;letter-spacing:-.01em}
+.sheetSub{margin:5px 0 0;color:var(--ink-dim);font-size:13.5px;line-height:1.5}
+.closeBtn{width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:rgba(244,241,234,.08);color:var(--ink);font-size:24px;line-height:1;flex:none}
+.closeBtn:active{transform:scale(.96)}
+#bigPlan{display:block;width:100%;height:auto;margin-top:4px;background:rgba(244,241,234,.04);border:1px solid rgba(244,241,234,.12);border-radius:18px;cursor:pointer;touch-action:manipulation}
+#planLegend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;font-size:12px;color:var(--ink-dim)}
+#planLegend span{display:inline-flex;align-items:center;gap:7px}
+.legendDot{display:block;width:11px;height:11px;border-radius:50%;background:#fff;border:2px solid #171410;box-shadow:0 0 0 2px rgba(224,164,88,.55)}
+.legendActive{display:block;width:16px;height:11px;border-radius:3px;background:rgba(224,164,88,.94)}
+.legendTick{display:block;width:16px;height:4px;border-radius:2px;background:rgba(244,241,234,.75)}
+#roomList{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px}
+#roomList button{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid rgba(244,241,234,.13);border-radius:16px;background:rgba(244,241,234,.045);padding:11px 13px;min-height:64px;color:var(--ink);transition:transform .15s ease-out,border-color .15s ease-out}
+#roomList button:active{transform:scale(.98)}
+.roomNum{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-family:"Bricolage Grotesque",ui-sans-system,sans-serif;font-size:17px;font-weight:750;color:var(--ink)}
+.roomMain{flex:1;min-width:0}
+.roomMain strong{display:block;font-size:14.5px;font-weight:650;line-height:1.3}
+.roomMain small{display:block;color:var(--ink-dim);font-size:12px;line-height:1.4;margin-top:2px}
+.roomSide{flex:none;display:flex;align-items:center;gap:6px}
+.hereBadge{color:var(--accent);border:1px solid rgba(224,164,88,.55);background:rgba(224,164,88,.14);border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;white-space:nowrap}
+.roomArrow{color:var(--ink-dim);font-size:20px;line-height:1}
+#roomList button.active{border-color:var(--accent);background:rgba(224,164,88,.13)}
+#roomList button.active .roomNum{background:var(--accent)!important;border-color:var(--accent)!important;color:#171410}
+/* --- Katalog --- */
+.overlay{position:fixed;inset:0;z-index:60;background:rgba(15,13,11,.98);overflow:auto;overscroll-behavior:contain;padding:0 16px calc(28px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));color:var(--ink)}
+.catalogTop{position:sticky;top:0;z-index:2;background:rgba(15,13,11,.94);backdrop-filter:blur(12px);margin:0 -16px;padding:calc(18px + env(safe-area-inset-top)) 16px 4px;border-bottom:1px solid rgba(244,241,234,.09)}
+.catalogInner{max-width:1180px;margin:0 auto}
+.overlayHead p{margin:5px 0 0;color:var(--ink-dim);font-size:13.5px}
+#catalogFilters{display:flex;gap:8px;overflow-x:auto;padding:15px 1px 14px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#catalogFilters::-webkit-scrollbar{display:none}
+#catalogFilters button{flex:none;border:1px solid var(--line);border-radius:999px;background:rgba(244,241,234,.06);padding:9px 15px;min-height:44px;color:var(--ink);font-size:13.5px;font-weight:600}
+#catalogFilters button.active{background:var(--ink);color:#171410;border-color:var(--ink)}
+#catalogGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:16px;max-width:1180px;margin:18px auto 0}
+.card{border:1px solid rgba(244,241,234,.12);border-radius:17px;background:rgba(244,241,234,.045);overflow:hidden;padding:0;color:var(--ink);text-align:left;transition:transform .15s ease-out,border-color .15s ease-out}
+.card:active{transform:scale(.98)}
+.card.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.card img{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:center 22%;display:block;background:#262019;outline:1px solid oklch(1 0 0/.1);outline-offset:-1px}
+.card div{padding:11px 13px 13px}
+.card strong{display:block;font-size:15.5px}
+.card span{color:var(--accent);font-size:12.5px;font-weight:600;display:block;margin-top:3px;line-height:1.4}
+.card small{color:var(--ink-dim);font-size:11px;display:block;margin-top:2px;line-height:1.4}
+/* --- Detail lukisan --- */
+#detail{display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;padding:calc(64px + env(safe-area-inset-top)) 16px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+#detail figure{margin:0;max-width:min(880px,100%);display:flex;flex-direction:column;align-items:center;min-height:0}
+#detailImg{max-width:100%;max-height:calc(100dvh - 252px);object-fit:contain;border-radius:8px;background:#efe3c8;box-shadow:0 24px 60px rgba(0,0,0,.55);outline:1px solid oklch(1 0 0/.1);outline-offset:-1px}
+#detail figcaption{display:flex;gap:8px 14px;align-items:baseline;margin-top:16px;flex-wrap:wrap;justify-content:center;text-align:center}
+#detailTitle{font-family:"Bricolage Grotesque",ui-sans-system,sans-serif;font-size:22px;font-weight:750}
+#detailMeta{color:var(--ink-dim);font-size:13.5px}
+.detailNav{display:flex;gap:9px;margin-top:17px;flex-wrap:wrap;justify-content:center}
+.detailNav button{background:rgba(244,241,234,.07);border:1px solid var(--line);border-radius:999px;padding:11px 18px;min-height:48px;font-size:14px;font-weight:600;color:var(--ink);transition:transform .15s ease-out}
+.detailNav #focusBtn{background:var(--ink);color:#171410;border-color:var(--ink);font-weight:700}
+.detailClose{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:3}
+#entry{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))) calc(14px + env(safe-area-inset-left));background:rgba(14,12,10,.9);backdrop-filter:blur(6px)}
+.entryCard{width:min(680px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;background:rgba(26,23,20,.97);border:1px solid rgba(244,241,234,.13);border-radius:28px;box-shadow:0 24px 64px rgba(0,0,0,.5),0 4px 16px rgba(0,0,0,.35);padding:clamp(22px,4.5vw,38px);color:#f4f1ea}
+.entryHead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+#entry h1{font-family:"Bricolage Grotesque",ui-sans-system,sans-serif;font-weight:800;font-size:clamp(42px,9vw,68px);line-height:1.02;margin:0;letter-spacing:-.015em;text-wrap:balance}
+#entry h1 .artWord{color:#e0a458}
+.entryQuote{margin:22px 0 0}
+.entryQuote p{font-family:"Bricolage Grotesque",ui-sans-system,sans-serif;font-size:clamp(20px,4.6vw,27px);font-weight:600;line-height:1.3;margin:0;color:#f4f1ea;text-wrap:balance}
+.entryQuote cite{display:block;margin-top:8px;font-style:normal;font-size:12.5px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:#e0a458}
+#charSelect{margin-top:30px}
+#charSelect h2{font-size:12px;font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:rgba(244,241,234,.72);margin:0 0 14px;text-align:center}
+#charViewport{position:relative;overflow:hidden;touch-action:pan-y;cursor:grab;border-radius:22px}
+#charViewport:active{cursor:grabbing}
+#charViewport:focus-visible{outline:2px solid #e0a458;outline-offset:3px}
+#charTrack{display:flex;gap:14px;padding:10px 0 14px;will-change:transform}
+#charTrack.snap{transition:transform .45s cubic-bezier(.2,0,0,1)}
+.charSlide{flex:0 0 56%;height:clamp(224px,36dvh,304px);border:1px solid transparent;border-radius:20px;padding:0;overflow:hidden;position:relative;background:#211c16;opacity:.42;transform:scale(.84);transition:transform .45s cubic-bezier(.2,0,0,1),opacity .45s ease-out,box-shadow .45s ease-out}
+.charSlide img{width:100%;height:100%;object-fit:cover;object-position:center 18%;display:block;pointer-events:none;outline:1px solid oklch(1 0 0/.1);outline-offset:-1px}
+.charSlide.contain img{object-fit:contain;object-position:center;padding:14px}
+.charSlide.active{opacity:1;transform:scale(1);box-shadow:0 18px 40px rgba(0,0,0,.45),0 3px 10px rgba(0,0,0,.35)}
+.charArrow{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:48px;height:48px;border-radius:50%;border:1px solid rgba(244,241,234,.22);background:rgba(18,16,14,.72);backdrop-filter:blur(8px);color:#f4f1ea;display:grid;place-items:center;padding:0}
+.charArrow svg{width:22px;height:22px}
+#charPrev{left:2px}#charNext{right:2px}
+.charArrow:active{transform:translateY(-50%) scale(.96)}
+#charMeta{text-align:center;min-height:52px;margin-top:2px}
+#charName{font-family:"Bricolage Grotesque",ui-sans-system,sans-serif;font-size:22px;font-weight:700;line-height:1.2}
+#charDesc{font-size:13.5px;color:rgba(244,241,234,.68);margin-top:3px}
+#charDots{display:flex;justify-content:center;gap:2px;margin-top:2px}
+#charDots button{width:44px;height:44px;border:0;background:transparent;display:grid;place-items:center;padding:0}
+#charDots button span{display:block;width:8px;height:8px;border-radius:999px;background:rgba(244,241,234,.3);transition:width .3s cubic-bezier(.2,0,0,1),background-color .3s ease-out}
+#charDots button[aria-current="true"] span{width:26px;background:#e0a458}
+#loadBox{margin-top:26px}
+#loadRow{display:flex;align-items:center;gap:11px;min-height:24px}
+.loadDots{display:flex;gap:5px;flex:none}
+.loadDots span{width:9px;height:9px;border-radius:50%;animation:paintDot 1.05s ease-in-out infinite}
+.loadDots span:nth-child(1){background:#c1271b}
+.loadDots span:nth-child(2){background:#e8b93c;animation-delay:.16s}
+.loadDots span:nth-child(3){background:#2f6fd0;animation-delay:.32s}
+@keyframes paintDot{0%,100%{transform:translateY(0) scale(1);opacity:.55}35%{transform:translateY(-6px) scale(1.12);opacity:1}}
+#loadBox.done .loadDots span{animation:none;transform:none;opacity:.4}
+#loadText{color:rgba(244,241,234,.72);font-size:13.5px;margin:0;flex:1;min-width:0}
+#loadPct{font-size:13.5px;font-weight:600;color:#e0a458;font-variant-numeric:tabular-nums;flex:none}
+#loadWrap{height:6px;background:rgba(244,241,234,.12);border-radius:999px;overflow:hidden;margin-top:10px}
+#loadBar{height:100%;width:4%;background:#e0a458;border-radius:999px;position:relative;overflow:hidden;transition:width .3s ease-out}
+#loadBar::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.45) 50%,transparent 80%);transform:translateX(-100%);animation:loadShimmer 1.4s ease-in-out infinite}
+#loadBox.done #loadBar::after{display:none}
+@keyframes loadShimmer{to{transform:translateX(100%)}}
+.entryButtons{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.entryButtons button{border-radius:999px;min-height:52px;padding:13px 24px;font-size:15px}
+.entryButtons button:active:not(:disabled){transform:scale(.96)}
+#enterBtn{flex:1;min-width:min(240px,100%);background:#f4f1ea;color:#171410;border:1px solid #f4f1ea;font-size:16px;font-weight:700}
+#enterBtn:disabled{opacity:.45;cursor:wait}
+.credits{margin-top:18px;padding-top:14px;border-top:1px solid rgba(244,241,234,.13)}
+.credits p{margin:0;text-align:center;white-space:nowrap;font-size:clamp(10px,2.9vw,12.5px);line-height:1.4;color:rgba(244,241,234,.74)}
+button:focus-visible{outline:2px solid #e0a458;outline-offset:2px}
+@media (hover:hover){.charArrow:hover{background:rgba(40,35,29,.85)}}
+@media (prefers-reduced-motion:reduce){
+ #charTrack.snap,.charSlide,#charDots button span,#loadBar{transition:none}
+ .loadDots span,#loadBar::after{animation:none}
+ .charArrow:active,.entryButtons button:active:not(:disabled){transform:none}
+ .charArrow:active{transform:translateY(-50%)}
+}
+#fallback{position:fixed;inset:0;z-index:50;display:grid;place-content:center;text-align:center;padding:24px;background:#171410;color:#f4f1ea}
+@media(max-width:640px){
+ #topBar{top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right));gap:8px}
+ #topLeft{width:128px}
+ #minimapWrap{min-height:44px}
+ #minimap{width:128px;height:36px}
+ #roomLabel{width:128px;font-size:10.5px}
+ #hudButtons{flex-direction:column;gap:7px}
+ #hudButtons button{justify-content:center;padding:9px 14px;font-size:13px;min-height:44px;min-width:104px}
+ #roomToast{bottom:calc(124px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));font-size:13px;padding:8px 16px}
+ #hint{left:calc(10px + env(safe-area-inset-left));bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));max-width:calc(100vw - 150px);font-size:11.5px;padding:7px 12px;border-radius:14px}
+ #joystick{width:112px;height:112px}
+ #actionButtons{right:calc(12px + env(safe-area-inset-right));bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));gap:8px}
+ #actionButtons button{padding:10px 16px;font-size:13.5px;min-height:46px}
+ #waveBtn{min-width:96px}
+ #focusChip{left:calc(10px + env(safe-area-inset-left));bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));padding-left:12px;max-width:calc(100vw - 142px)}
+ #focusChipText{flex:1;min-width:0;font-size:13px;line-height:1.3}
+ #focusOpenBtn{padding:9px 12px;font-size:12.5px}
+ #focusCloseBtn{width:40px;height:40px}
+ #catalogGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+ .card div{padding:9px 11px 11px}
+ .sheet{left:0;right:0;top:auto;bottom:0;transform:none;width:100%;max-height:92dvh;border-radius:24px 24px 0 0;border-bottom:0;padding:0 16px calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+ .sheet::before{content:"";display:block;width:44px;height:5px;border-radius:999px;background:rgba(244,241,234,.28);margin:10px auto 0}
+ .sheetHead{padding-top:14px}
+ #roomList{grid-template-columns:1fr}
+ .sheet h2,.overlay h2{font-size:24px}
+ #detailImg{max-height:calc(100dvh - 286px)}
+ .detailNav{gap:7px}
+ .detailNav button{padding:10px 14px;font-size:13px;min-height:46px}
+ .entryCard{padding:20px 18px;border-radius:22px}.charSlide{flex-basis:64%;height:clamp(196px,29dvh,240px)}#entry h1{font-size:40px}.entryQuote{margin-top:16px}.entryQuote p{font-size:19px}#charSelect{margin-top:20px}#charMeta{min-height:46px}#loadBox{margin-top:14px}.entryButtons{margin-top:14px}
+}
+@media (hover:hover){
+ #hudButtons button:hover,#actionButtons button:hover,.detailNav button:hover{border-color:rgba(244,241,234,.42)}
+ .card:hover{border-color:rgba(244,241,234,.34)}
+ #roomList button:hover{border-color:rgba(244,241,234,.4)}
+}
+@media (prefers-reduced-motion:reduce){
+ #joystick,#focusChip,#roomToast{transition:opacity .15s ease-out}
+ #hudButtons button:active,.detailNav button:active,#actionButtons button:active,.card:active{transform:none}
+}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Ruang galeri 3D C[art]i Gallery"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="topBar">
+    <div id="topLeft">
+      <button id="minimapWrap" type="button" aria-label="Denah gedung, tap buat pindah ruangan">
+        <canvas id="minimap" width="344" height="92"></canvas>
+      </button>
+      <div id="roomLabel">Lobby · Ketuk Dulu, Nanti Juga Lupa</div>
+    </div>
+    <div id="hudButtons">
+      <button id="catalogBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>Katalog</button>
+      <button id="roomsBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z"/><path d="M9 4v14M15 6v14"/></svg>Denah</button>
+    </div>
+  </div>
+  <div id="roomToast" aria-live="polite"></div>
+  <div id="hint">Sentuh kiri buat jalan · geser kanan buat kamera · tap lukisan</div>
+  <div id="joystick" aria-hidden="true"><div id="stick"></div></div>
+  <div id="focusChip" role="group" aria-label="Lukisan terpilih">
+    <div id="focusChipText">Lukisan<small>Ruang</small></div>
+    <button id="focusOpenBtn" type="button" aria-label="Buka katalog lukisan ini">Katalog</button>
+    <button id="focusCloseBtn" type="button" aria-label="Tutup fokus lukisan">×</button>
+  </div>
+  <div id="actionButtons">
+    <button id="menuBtn" type="button" aria-label="Kembali ke menu awal masuk">← Menu Awal</button>
+    <button id="waveBtn" type="button" aria-label="Karakter melambai">Wave</button>
+  </div>
+</div>
+
+<div id="planBackdrop" class="hidden"></div>
+<div id="roomPicker" class="sheet hidden" role="dialog" aria-label="Denah gedung">
+  <div class="sheetHead"><div><h2>Denah Gedung</h2><p class="sheetSub" id="planSub">Tap ruangan buat pindah.</p></div><button class="closeBtn" data-close="roomPicker" type="button" aria-label="Tutup denah">×</button></div>
+  <canvas id="bigPlan" width="920" height="400" aria-label="Denah gedung: lobby lalu Ruang 1 sampai 5, titik putih posisi kamu. Tap ruangan buat pindah."></canvas>
+  <div id="planLegend" aria-hidden="true">
+    <span><i class="legendDot"></i>Posisi kamu</span>
+    <span><i class="legendActive"></i>Ruangan aktif</span>
+    <span><i class="legendTick"></i>Lukisan di dinding</span>
+  </div>
+  <div id="roomList"></div>
+</div>
+
+<div id="catalog" class="overlay hidden" role="dialog" aria-label="Katalog lukisan">
+  <div class="catalogTop"><div class="catalogInner">
+    <div class="overlayHead">
+      <div><h2>Katalog</h2><p id="catalogCount">46 lukisan · tap buat lihat detailnya</p></div>
+      <button class="closeBtn" data-close="catalog" type="button" aria-label="Tutup katalog">×</button>
+    </div>
+    <div id="catalogFilters" role="group" aria-label="Filter ruangan"></div>
+  </div></div>
+  <div id="catalogGrid"></div>
+</div>
+
+<div id="detail" class="overlay hidden" role="dialog" aria-label="Detail lukisan">
+  <button class="closeBtn detailClose" data-close="detail" type="button">×</button>
+  <figure>
+    <img id="detailImg" alt="">
+    <figcaption>
+      <strong id="detailTitle"></strong>
+      <span id="detailMeta"></span>
+    </figcaption>
+  </figure>
+  <div class="detailNav">
+    <button id="prevBtn" type="button">← Sebelumnya</button>
+    <button id="focusBtn" type="button">Datangi lukisan</button>
+    <button id="detailCatalogBtn" type="button">Katalog</button>
+    <button id="nextBtn" type="button">Berikutnya →</button>
+  </div>
+</div>
+
+<div id="entry">
+  <div class="entryCard">
+    <div class="entryHead">
+      <div>
+        <h1>C[<span class="artWord">art</span>]i Gallery</h1>
+      </div>
+    </div>
+    <blockquote class="entryQuote">
+      <p>&ldquo;Aku ingin membebaskan diri dari makna&rdquo;</p>
+      <cite>— Jason Ranti</cite>
+    </blockquote>
+    <div id="charSelect">
+      <h2>Pilih karakter</h2>
+      <div id="charViewport" tabindex="0" role="group" aria-label="Pilih karakter, geser kiri atau kanan">
+        <div id="charTrack"></div>
+        <button id="charPrev" class="charArrow" type="button" aria-label="Karakter sebelumnya">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+        </button>
+        <button id="charNext" class="charArrow" type="button" aria-label="Karakter berikutnya">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg>
+        </button>
+      </div>
+      <div id="charMeta" aria-live="polite">
+        <div id="charName">Ucup</div>
+        <div id="charDesc">Tuan rumah galeri</div>
+      </div>
+      <div id="charDots" role="group" aria-label="Indikator karakter"></div>
+    </div>
+    <div id="loadBox">
+      <div id="loadRow">
+        <div class="loadDots" aria-hidden="true"><span></span><span></span><span></span></div>
+        <p id="loadText" role="status">Menyiapkan galeri…</p>
+        <span id="loadPct">0%</span>
+      </div>
+      <div id="loadWrap" role="progressbar" aria-label="Progres memuat galeri" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="loadBar"></div></div>
+    </div>
+    <div class="entryButtons">
+      <button id="enterBtn" type="button" disabled>Masuk sebagai Ucup</button>
+    </div>
+    <section class="credits" aria-label="Kredit aset">
+      <p>Pandhu Wibowo · chalidade · Polygonal Mind · OpenGame</p>
+    </section>
+  </div>
+</div>
+
+<div id="fallback" class="hidden">
+  <h2>WebGL tidak bisa jalan di perangkat ini</h2>
+  <p>Tenang, semua lukisannya tetap bisa dilihat lewat katalog.</p>
+  <button id="fallbackCatalogBtn" type="button">Buka Katalog</button>
+</div>
+
+<script src="assets/three.min.js"></script>
+<script>
+const GALLERY_DATA = {
+ "rooms": [
+  {
+   "name": "Figur Warna Penuh",
+   "count": 9
+  },
+  {
+   "name": "Monster & Binatang",
+   "count": 8
+  },
+  {
+   "name": "Teks & Kertas Catatan",
+   "count": 13
+  },
+  {
+   "name": "Coretan Abstrak Warna",
+   "count": 6
+  },
+  {
+   "name": "Sketsa Pucat, Biru & Merah",
+   "count": 10
+  }
+ ],
+ "paintings": [
+  {
+   "id": "1",
+   "room": 0,
+   "roomName": "Figur Warna Penuh",
+   "width": 1086,
+   "height": 1448,
+   "aspect": 0.75,
+   "color": "#9e9a96",
+   "wall": "assets/paintings/wall/1.webp",
+   "detail": "assets/paintings/detail/1.webp"
+  },
+  {
+   "id": "3",
+   "room": 0,
+   "roomName": "Figur Warna Penuh",
+   "width": 1045,
+   "height": 1448,
+   "aspect": 0.7217,
+   "color": "#766a5d",
+   "wall": "assets/paintings/wall/3.webp",
+   "detail": "assets/paintings/detail/3.webp"
+  },
+  {
+   "id": "5",
+   "room": 0,
+   "roomName": "Figur Warna Penuh",
+   "width": 968,
+   "height": 1501,
+   "aspect": 0.6449,
+   "color": "#75653a",
+   "wall": "assets/paintings/wall/5.webp",
+   "detail": "assets/paintings/detail/5.webp"
+  },
+  {
+   "id": "12",
+   "room": 0,
+   "roomName": "Figur Warna Penuh",
+   "width": 1012,
+   "height": 1554,
+   "aspect": 0.6512,
+   "color": "#5c4837",
+   "wall": "assets/paintings/wall/12.webp",
+   "detail": "assets/paintings/detail/12.webp"
+  },
+  {
+   "id": "17",
+   "room": 0,
+   "roomName": "Figur Warna Penuh",
+   "width": 1086,
+   "height": 1448,
+   "aspect": 0.75,
+   "color": "#ba716f",
+   "wall": "assets/paintings/wall/17.webp",
+   "detail": "assets/paintings/detail/17.webp"
+  },
+  {
+   "id": "23",
+   "room": 0,
+   "roomName": "Figur Warna Penuh",
+   "width": 985,
+   "height": 1439,
+   "aspect": 0.6845,
+   "color": "#6c4541",
+   "wall": "assets/paintings/wall/23.webp",
+   "detail": "assets/paintings/detail/23.webp"
+  },
+  {
+   "id": "27",
+   "room": 0,
+   "roomName": "Figur Warna Penuh",
+   "width": 943,
+   "height": 1315,
+   "aspect": 0.7171,
+   "color": "#916e5a",
+   "wall": "assets/paintings/wall/27.webp",
+   "detail": "assets/paintings/detail/27.webp"
+  },
+  {
+   "id": "29",
+   "room": 0,
+   "roomName": "Figur Warna Penuh",
+   "width": 880,
+   "height": 1339,
+   "aspect": 0.6572,
+   "color": "#b59a89",
+   "wall": "assets/paintings/wall/29.webp",
+   "detail": "assets/paintings/detail/29.webp"
+  },
+  {
+   "id": "31",
+   "room": 0,
+   "roomName": "Figur Warna Penuh",
+   "width": 1001,
+   "height": 1399,
+   "aspect": 0.7155,
+   "color": "#7e6c6c",
+   "wall": "assets/paintings/wall/31.webp",
+   "detail": "assets/paintings/detail/31.webp"
+  },
+  {
+   "id": "9",
+   "room": 1,
+   "roomName": "Monster & Binatang",
+   "width": 1448,
+   "height": 1086,
+   "aspect": 1.3333,
+   "color": "#7d634c",
+   "wall": "assets/paintings/wall/9.webp",
+   "detail": "assets/paintings/detail/9.webp"
+  },
+  {
+   "id": "11",
+   "room": 1,
+   "roomName": "Monster & Binatang",
+   "width": 941,
+   "height": 1672,
+   "aspect": 0.5628,
+   "color": "#2d557e",
+   "wall": "assets/paintings/wall/11.webp",
+   "detail": "assets/paintings/detail/11.webp"
+  },
+  {
+   "id": "14",
+   "room": 1,
+   "roomName": "Monster & Binatang",
+   "width": 969,
+   "height": 1307,
+   "aspect": 0.7414,
+   "color": "#937b75",
+   "wall": "assets/paintings/wall/14.webp",
+   "detail": "assets/paintings/detail/14.webp"
+  },
+  {
+   "id": "15",
+   "room": 1,
+   "roomName": "Monster & Binatang",
+   "width": 1083,
+   "height": 940,
+   "aspect": 1.1521,
+   "color": "#a78671",
+   "wall": "assets/paintings/wall/15.webp",
+   "detail": "assets/paintings/detail/15.webp"
+  },
+  {
+   "id": "15.1",
+   "room": 1,
+   "roomName": "Monster & Binatang",
+   "width": 941,
+   "height": 1672,
+   "aspect": 0.5628,
+   "color": "#cbb4a0",
+   "wall": "assets/paintings/wall/15.1.webp",
+   "detail": "assets/paintings/detail/15.1.webp"
+  },
+  {
+   "id": "16",
+   "room": 1,
+   "roomName": "Monster & Binatang",
+   "width": 940,
+   "height": 1608,
+   "aspect": 0.5846,
+   "color": "#858388",
+   "wall": "assets/paintings/wall/16.webp",
+   "detail": "assets/paintings/detail/16.webp"
+  },
+  {
+   "id": "21",
+   "room": 1,
+   "roomName": "Monster & Binatang",
+   "width": 1390,
+   "height": 978,
+   "aspect": 1.4213,
+   "color": "#847b78",
+   "wall": "assets/paintings/wall/21.webp",
+   "detail": "assets/paintings/detail/21.webp"
+  },
+  {
+   "id": "30",
+   "room": 1,
+   "roomName": "Monster & Binatang",
+   "width": 1015,
+   "height": 1284,
+   "aspect": 0.7905,
+   "color": "#8a7561",
+   "wall": "assets/paintings/wall/30.webp",
+   "detail": "assets/paintings/detail/30.webp"
+  },
+  {
+   "id": "2",
+   "room": 2,
+   "roomName": "Teks & Kertas Catatan",
+   "width": 1086,
+   "height": 1448,
+   "aspect": 0.75,
+   "color": "#b8a59c",
+   "wall": "assets/paintings/wall/2.webp",
+   "detail": "assets/paintings/detail/2.webp"
+  },
+  {
+   "id": "7",
+   "room": 2,
+   "roomName": "Teks & Kertas Catatan",
+   "width": 1122,
+   "height": 1402,
+   "aspect": 0.8003,
+   "color": "#ac8277",
+   "wall": "assets/paintings/wall/7.webp",
+   "detail": "assets/paintings/detail/7.webp"
+  },
+  {
+   "id": "10",
+   "room": 2,
+   "roomName": "Teks & Kertas Catatan",
+   "width": 994,
+   "height": 1582,
+   "aspect": 0.6283,
+   "color": "#807365",
+   "wall": "assets/paintings/wall/10.webp",
+   "detail": "assets/paintings/detail/10.webp"
+  },
+  {
+   "id": "13",
+   "room": 2,
+   "roomName": "Teks & Kertas Catatan",
+   "width": 968,
+   "height": 1379,
+   "aspect": 0.702,
+   "color": "#9c8b7e",
+   "wall": "assets/paintings/wall/13.webp",
+   "detail": "assets/paintings/detail/13.webp"
+  },
+  {
+   "id": "18",
+   "room": 2,
+   "roomName": "Teks & Kertas Catatan",
+   "width": 1052,
+   "height": 1345,
+   "aspect": 0.7822,
+   "color": "#947d47",
+   "wall": "assets/paintings/wall/18.webp",
+   "detail": "assets/paintings/detail/18.webp"
+  },
+  {
+   "id": "19",
+   "room": 2,
+   "roomName": "Teks & Kertas Catatan",
+   "width": 999,
+   "height": 1371,
+   "aspect": 0.7287,
+   "color": "#877f87",
+   "wall": "assets/paintings/wall/19.webp",
+   "detail": "assets/paintings/detail/19.webp"
+  },
+  {
+   "id": "20",
+   "room": 2,
+   "roomName": "Teks & Kertas Catatan",
+   "width": 1085,
+   "height": 1418,
+   "aspect": 0.7652,
+   "color": "#a2826f",
+   "wall": "assets/paintings/wall/20.webp",
+   "detail": "assets/paintings/detail/20.webp"
+  },
+  {
+   "id": "22",
+   "room": 2,
+   "roomName": "Teks & Kertas Catatan",
+   "width": 945,
+   "height": 1423,
+   "aspect": 0.6641,
+   "color": "#8d7c78",
+   "wall": "assets/paintings/wall/22.webp",
+   "detail": "assets/paintings/detail/22.webp"
+  },
+  {
+   "id": "25",
+   "room": 2,
+   "roomName": "Teks & Kertas Catatan",
+   "width": 1006,
+   "height": 1398,
+   "aspect": 0.7196,
+   "color": "#866b58",
+   "wall": "assets/paintings/wall/25.webp",
+   "detail": "assets/paintings/detail/25.webp"
+  },
+  {
+   "id": "28",
+   "room": 2,
+   "roomName": "Teks & Kertas Catatan",
+   "width": 967,
+   "height": 1365,
+   "aspect": 0.7084,
+   "color": "#b48275",
+   "wall": "assets/paintings/wall/28.webp",
+   "detail": "assets/paintings/detail/28.webp"
+  },
+  {
+   "id": "33",
+   "room": 2,
+   "roomName": "Teks & Kertas Catatan",
+   "width": 1085,
+   "height": 1390,
+   "aspect": 0.7806,
+   "color": "#a99a88",
+   "wall": "assets/paintings/wall/33.webp",
+   "detail": "assets/paintings/detail/33.webp"
+  },
+  {
+   "id": "35",
+   "room": 2,
+   "roomName": "Teks & Kertas Catatan",
+   "width": 1012,
+   "height": 1339,
+   "aspect": 0.7558,
+   "color": "#b2a593",
+   "wall": "assets/paintings/wall/35.webp",
+   "detail": "assets/paintings/detail/35.webp"
+  },
+  {
+   "id": "43",
+   "room": 2,
+   "roomName": "Teks & Kertas Catatan",
+   "width": 989,
+   "height": 1438,
+   "aspect": 0.6878,
+   "color": "#b9b2a5",
+   "wall": "assets/paintings/wall/43.webp",
+   "detail": "assets/paintings/detail/43.webp"
+  },
+  {
+   "id": "4",
+   "room": 3,
+   "roomName": "Coretan Abstrak Warna",
+   "width": 957,
+   "height": 1423,
+   "aspect": 0.6725,
+   "color": "#b9a489",
+   "wall": "assets/paintings/wall/4.webp",
+   "detail": "assets/paintings/detail/4.webp"
+  },
+  {
+   "id": "6",
+   "room": 3,
+   "roomName": "Coretan Abstrak Warna",
+   "width": 1024,
+   "height": 1536,
+   "aspect": 0.6667,
+   "color": "#998d86",
+   "wall": "assets/paintings/wall/6.webp",
+   "detail": "assets/paintings/detail/6.webp"
+  },
+  {
+   "id": "24",
+   "room": 3,
+   "roomName": "Coretan Abstrak Warna",
+   "width": 1007,
+   "height": 1447,
+   "aspect": 0.6959,
+   "color": "#84775e",
+   "wall": "assets/paintings/wall/24.webp",
+   "detail": "assets/paintings/detail/24.webp"
+  },
+  {
+   "id": "26",
+   "room": 3,
+   "roomName": "Coretan Abstrak Warna",
+   "width": 1086,
+   "height": 1448,
+   "aspect": 0.75,
+   "color": "#906d50",
+   "wall": "assets/paintings/wall/26.webp",
+   "detail": "assets/paintings/detail/26.webp"
+  },
+  {
+   "id": "32",
+   "room": 3,
+   "roomName": "Coretan Abstrak Warna",
+   "width": 1008,
+   "height": 1401,
+   "aspect": 0.7195,
+   "color": "#898982",
+   "wall": "assets/paintings/wall/32.webp",
+   "detail": "assets/paintings/detail/32.webp"
+  },
+  {
+   "id": "45",
+   "room": 3,
+   "roomName": "Coretan Abstrak Warna",
+   "width": 853,
+   "height": 1844,
+   "aspect": 0.4626,
+   "color": "#c3bbb4",
+   "wall": "assets/paintings/wall/45.webp",
+   "detail": "assets/paintings/detail/45.webp"
+  },
+  {
+   "id": "8",
+   "room": 4,
+   "roomName": "Sketsa Pucat, Biru & Merah",
+   "width": 971,
+   "height": 1620,
+   "aspect": 0.5994,
+   "color": "#8c7264",
+   "wall": "assets/paintings/wall/8.webp",
+   "detail": "assets/paintings/detail/8.webp"
+  },
+  {
+   "id": "34",
+   "room": 4,
+   "roomName": "Sketsa Pucat, Biru & Merah",
+   "width": 1013,
+   "height": 1423,
+   "aspect": 0.7119,
+   "color": "#aba296",
+   "wall": "assets/paintings/wall/34.webp",
+   "detail": "assets/paintings/detail/34.webp"
+  },
+  {
+   "id": "36",
+   "room": 4,
+   "roomName": "Sketsa Pucat, Biru & Merah",
+   "width": 1086,
+   "height": 1448,
+   "aspect": 0.75,
+   "color": "#c6bfb5",
+   "wall": "assets/paintings/wall/36.webp",
+   "detail": "assets/paintings/detail/36.webp"
+  },
+  {
+   "id": "37",
+   "room": 4,
+   "roomName": "Sketsa Pucat, Biru & Merah",
+   "width": 1086,
+   "height": 1448,
+   "aspect": 0.75,
+   "color": "#958b80",
+   "wall": "assets/paintings/wall/37.webp",
+   "detail": "assets/paintings/detail/37.webp"
+  },
+  {
+   "id": "38",
+   "room": 4,
+   "roomName": "Sketsa Pucat, Biru & Merah",
+   "width": 1086,
+   "height": 1448,
+   "aspect": 0.75,
+   "color": "#aba597",
+   "wall": "assets/paintings/wall/38.webp",
+   "detail": "assets/paintings/detail/38.webp"
+  },
+  {
+   "id": "39",
+   "room": 4,
+   "roomName": "Sketsa Pucat, Biru & Merah",
+   "width": 1086,
+   "height": 1448,
+   "aspect": 0.75,
+   "color": "#d6b7ab",
+   "wall": "assets/paintings/wall/39.webp",
+   "detail": "assets/paintings/detail/39.webp"
+  },
+  {
+   "id": "40",
+   "room": 4,
+   "roomName": "Sketsa Pucat, Biru & Merah",
+   "width": 950,
+   "height": 1382,
+   "aspect": 0.6874,
+   "color": "#a99b96",
+   "wall": "assets/paintings/wall/40.webp",
+   "detail": "assets/paintings/detail/40.webp"
+  },
+  {
+   "id": "41",
+   "room": 4,
+   "roomName": "Sketsa Pucat, Biru & Merah",
+   "width": 874,
+   "height": 1317,
+   "aspect": 0.6636,
+   "color": "#b39398",
+   "wall": "assets/paintings/wall/41.webp",
+   "detail": "assets/paintings/detail/41.webp"
+  },
+  {
+   "id": "42",
+   "room": 4,
+   "roomName": "Sketsa Pucat, Biru & Merah",
+   "width": 1086,
+   "height": 1448,
+   "aspect": 0.75,
+   "color": "#dbb9b4",
+   "wall": "assets/paintings/wall/42.webp",
+   "detail": "assets/paintings/detail/42.webp"
+  },
+  {
+   "id": "44",
+   "room": 4,
+   "roomName": "Sketsa Pucat, Biru & Merah",
+   "width": 1086,
+   "height": 1448,
+   "aspect": 0.75,
+   "color": "#ddc2bb",
+   "wall": "assets/paintings/wall/44.webp",
+   "detail": "assets/paintings/detail/44.webp"
+  }
+ ]
+};
+
+// Multiplayer-ready presence boundary.
+//
+// Prototype ini single-player. Nanti adapter ini diganti koneksi realtime
+// (mis. WebSocket ke Cloudflare Durable Objects) tanpa mengubah gameplay:
+// kirim PlayerState lokal, terima PlayerState pemain lain, lalu main.js
+// yang menggambar avatar remote-nya. Tidak ada user online palsu di sini.
+
+function createPlayerState(id = 'local') {
+  return {
+    id,
+    name: 'Ucup',
+    character: 'ucup', // ucup | zara | barnaby — ikut terkirim ke presence nanti
+    position: { x: 0, y: 0, z: 0 },
+    heading: 0,
+    speed: 0,
+    room: 0,
+    action: 'idle', // idle | walk | wave
+    updatedAt: 0,
+  };
+}
+
+class LocalPresenceAdapter {
+  constructor() {
+    this.localState = createPlayerState();
+    this.remotePlayers = new Map(); // kosong di prototype single-player
+    this.listeners = new Set();
+    this.connected = false;
+  }
+
+  connect() {
+    // Stub sengaja: belum ada server, jadi tidak mengaku online.
+    this.connected = false;
+    return Promise.resolve(false);
+  }
+
+  disconnect() {
+    this.connected = false;
+    this.remotePlayers.clear();
+  }
+
+  publish(state) {
+    Object.assign(this.localState, state, { updatedAt: performance.now() });
+    // Nanti: socket.send(JSON.stringify({ type: 'state', state: this.localState }))
+  }
+
+  onRemoteState(listener) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+}
+
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const paintings = GALLERY_DATA.paintings;
+const rooms = GALLERY_DATA.rooms;
+const ROOM_W = 19, ROOM_D = 13, WALL_H = 4.4;
+const LOBBY_W = 10;
+const roomCenterX = (i) => i * ROOM_W;
+const LOBBY_X = roomCenterX(0) - ROOM_W / 2 - LOBBY_W / 2; // -14.5
+const BUILD_MIN_X = LOBBY_X - LOBBY_W / 2;                 // -19.5
+const BUILD_MAX_X = roomCenterX(4) + ROOM_W / 2;           // 85.5
+const PARTITIONS = [roomCenterX(0) - ROOM_W / 2, ...[0,1,2,3].map(i => roomCenterX(i) + ROOM_W / 2)];
+const ROOM_ACCENTS = [0xd96c3d, 0x3d7a8a, 0xc79a2e, 0x7a4d8f, 0x5d7a4d];
+const ROOM_ACCENT_CSS = ['#d96c3d', '#3d7a8a', '#c79a2e', '#7a4d8f', '#5d7a4d'];
+const LOBBY_TITLE = 'Ketuk Dulu, Nanti Juga Lupa';
+const ROOM_TITLES = [
+  'Wajah yang Kebanyakan',
+  'Peliharaan di Bawah Lidah',
+  'Maaf, Suaranya Tumpah',
+  'Bising Tanpa Mulut',
+  'Sisa Demam Jam Tiga',
+];
+const ROOM_DESCS = [
+  'Wajah dan sosok meledak warna, mata melotot, figur distorsi.',
+  'Binatang dan monster bergigi, ular, ikan, dan tengkorak.',
+  'Tulisan tangan, kalender, menu, berita, dan satire di kertas.',
+  'Coretan abstrak bebas, angka besar, dan warna yang bertabrakan.',
+  'Sketsa pucat garis biru dan merah, lebih sunyi dan mentah.',
+];
+
+// ---------- Layout lukisan (dipakai 3D + katalog teleport) ----------
+function layoutPaintings() {
+  rooms.forEach((room, ri) => {
+    const list = paintings.filter(p => p.room === ri);
+    const northCount = Math.ceil(list.length / 2);
+    list.forEach((p, i) => {
+      const north = i < northCount;
+      const idx = north ? i : i - northCount;
+      const count = north ? northCount : list.length - northCount;
+      const spacing = Math.min(2.75, 15.4 / Math.max(count, 1));
+      p.x = roomCenterX(ri) + (idx - (count - 1) / 2) * spacing;
+      p.z = north ? -ROOM_D / 2 + 0.16 : ROOM_D / 2 - 0.16;
+      p.rotY = north ? 0 : Math.PI;
+      const maxH = 2.05, maxW = Math.min(2.25, spacing - 0.42);
+      p.h = Math.min(maxH, maxW / p.aspect);
+      p.w = p.h * p.aspect;
+      if (p.w > maxW) { p.w = maxW; p.h = p.w / p.aspect; }
+      p.y = 2.05;
+    });
+  });
+}
+layoutPaintings();
+
+// ---------- State pemain + presence stub ----------
+const player = createPlayerState();
+player.position = { x: LOBBY_X + .6, y: 0, z: 0 }; // sejajar runner & pintu
+player.heading = Math.PI / 2; // di lobby, menghadap pintu ke Ruang 1
+const presence = new LocalPresenceAdapter();
+presence.connect(); // stub: tetap offline, tidak ada user palsu
+
+// ---------- Katalog + detail (jalan walau WebGL gagal) ----------
+let detailIndex = 0;
+let detailFromWorld = false; // detail dibuka dari klik lukisan di 3D
+let camReturn = null;        // state kamera sebelum fokus lukisan
+let camAnim = null;          // tween kamera {t,dur,fromPos,toPos,fromLook,toLook,onDone}
+let camHold = null;          // kamera ditahan selaras lukisan selama fokus/detail
+let focusedPainting = null;  // lukisan yang kameranya sedang lurus menghadap
+let hideJoystick = () => {}; // diisi bindControls
+let resetCanvasPointers = () => {}; // diisi bindControls: bersihkan pointer basi
+let catalogFilter = -1;
+const byId = new Map(paintings.map((p, i) => [p.id, i]));
+
+function buildCatalog() {
+  const filters = $('catalogFilters');
+  filters.innerHTML = '';
+  const mk = (label, value) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = label;
+    b.className = value === catalogFilter ? 'active' : '';
+    b.onclick = () => { catalogFilter = value; buildCatalog(); };
+    filters.appendChild(b);
+  };
+  mk('Semua · 46', -1);
+  rooms.forEach((r, i) => mk(`${i + 1}. ${ROOM_TITLES[i]} · ${r.count}`, i));
+  const grid = $('catalogGrid');
+  grid.innerHTML = '';
+  let shown = 0;
+  paintings.forEach((p, i) => {
+    if (catalogFilter >= 0 && p.room !== catalogFilter) return;
+    shown++;
+    const card = document.createElement('button');
+    card.className = 'card' + (i === detailIndex && focusedPainting === p ? ' selected' : '');
+    card.type = 'button';
+    card.dataset.paintingId = p.id;
+    card.setAttribute('aria-label', `Lukisan nomor ${p.id}, Ruang ${p.room + 1} ${ROOM_TITLES[p.room]}`);
+    card.innerHTML = `<img loading="lazy" src="${p.wall}" alt="Lukisan nomor ${p.id}"><div><strong>No. ${p.id}</strong><span>Ruang ${p.room + 1} · ${ROOM_TITLES[p.room]}</span><small>${p.roomName}</small></div>`;
+    card.onclick = () => openDetail(i);
+    grid.appendChild(card);
+  });
+  $('catalogCount').textContent = catalogFilter < 0
+    ? '46 lukisan · tap buat lihat detailnya'
+    : `${shown} lukisan di Ruang ${catalogFilter + 1} · tap buat lihat detailnya`;
+}
+function openDetail(i, fromWorld = false) {
+  detailFromWorld = fromWorld;
+  detailIndex = (i + paintings.length) % paintings.length;
+  const p = paintings[detailIndex];
+  $('detailImg').src = p.detail;
+  $('detailImg').alt = `Lukisan nomor ${p.id}`;
+  $('detailTitle').textContent = `Lukisan No. ${p.id}`;
+  $('detailMeta').textContent = `Ruang ${p.room + 1} · ${ROOM_TITLES[p.room]} — ${p.roomName}`;
+  $('detail').classList.remove('hidden');
+}
+$('prevBtn').onclick = () => openDetail(detailIndex - 1, detailFromWorld);
+$('nextBtn').onclick = () => openDetail(detailIndex + 1, detailFromWorld);
+$('focusBtn').onclick = () => { $('detail').classList.add('hidden'); $('catalog').classList.add('hidden'); detailFromWorld = false; camReturn = null; camHold = null; clearPaintingFocus(); focusPainting(paintings[detailIndex], true); };
+$('detailCatalogBtn').onclick = () => {
+  const p = paintings[detailIndex];
+  $('detail').classList.add('hidden');
+  catalogFilter = p.room;
+  buildCatalog();
+  $('catalog').classList.remove('hidden');
+  const card = document.querySelector(`#catalogGrid .card[data-painting-id="${p.id}"]`);
+  if (card) { card.classList.add('selected'); card.scrollIntoView({ block: 'center' }); }
+};
+function closeDetail() {
+  $('detail').classList.add('hidden');
+  resetCanvasPointers();
+  // Tutup detail dari dunia 3D: kamera kembali normal ke posisi semula.
+  camHold = null;
+  clearPaintingFocus();
+  if (detailFromWorld && camReturn && typeof THREE !== 'undefined' && camera) {
+    const r = camReturn; camReturn = null; detailFromWorld = false;
+    camYaw = r.yaw; camPitch = r.pitch; camDist = r.dist;
+    startCamAnim(camera.position.clone(), r.pos, camLookCurrent ? camLookCurrent.clone() : r.look, r.look, .85, () => { snapCamera = false; });
+  } else { detailFromWorld = false; camReturn = null; }
+}
+function clearPaintingFocus() {
+  focusedPainting = null;
+  $('focusChip').classList.remove('show');
+}
+function showFocusChip(p) {
+  $('focusChipText').innerHTML = `Lukisan ${p.id}<small>Ruang ${p.room + 1}</small>`;
+  $('hint').classList.add('faded');
+  $('focusChip').classList.add('show');
+}
+// Lepas fokus lukisan. returnCam=true: kamera pulang ke posisi sebelum fokus.
+// false (user jalan/drag): orbit diteruskan dari pose sekarang, tanpa lompat.
+function exitPaintingFocus(returnCam = true) {
+  if (!focusedPainting && !camHold) return;
+  clearPaintingFocus();
+  camHold = null;
+  if (typeof THREE === 'undefined' || !camera) { camReturn = null; return; }
+  if (returnCam && camReturn) {
+    const r = camReturn; camReturn = null;
+    camYaw = r.yaw; camPitch = r.pitch; camDist = r.dist;
+    startCamAnim(camera.position.clone(), r.pos, camLookCurrent ? camLookCurrent.clone() : r.look, r.look, .8, () => { snapCamera = false; });
+  } else {
+    camReturn = null;
+    const dx = camera.position.x - player.position.x;
+    const dz = camera.position.z - player.position.z;
+    const dy = camera.position.y - 1.42;
+    const dist = Math.max(2.6, Math.min(8.5, Math.hypot(dx, dy, dz)));
+    camYaw = Math.atan2(dx, dz);
+    camPitch = Math.max(.06, Math.min(1.15, Math.asin(Math.max(-1, Math.min(1, dy / dist)))));
+    camDist = dist;
+    snapCamera = false;
+  }
+}
+$('focusCloseBtn').onclick = () => exitPaintingFocus(true);
+$('focusOpenBtn').onclick = () => { if (focusedPainting) openPaintingCatalog(focusedPainting); };
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => {
+  if (b.dataset.close === 'detail') closeDetail();
+  else if (b.dataset.close === 'roomPicker') closeRoomPicker();
+  else { $(b.dataset.close).classList.add('hidden'); resetCanvasPointers(); }
+});
+$('catalogBtn').onclick = () => { hideJoystick(); buildCatalog(); $('catalog').classList.remove('hidden'); };
+$('fallbackCatalogBtn').onclick = () => { buildCatalog(); $('catalog').classList.remove('hidden'); };
+function openRoomPicker() {
+  hideJoystick();
+  $('planBackdrop').classList.remove('hidden');
+  $('roomPicker').classList.remove('hidden');
+  refreshRoomPicker();
+}
+function closeRoomPicker() {
+  $('roomPicker').classList.add('hidden');
+  $('planBackdrop').classList.add('hidden');
+  resetCanvasPointers();
+}
+$('roomsBtn').onclick = openRoomPicker;
+$('planBackdrop').onclick = closeRoomPicker;
+
+const roomRow = (room, num, accent, title, sub) =>
+  `<button type="button" data-room="${room}"><span class="roomNum" style="background:${accent}2e;border:1px solid ${accent}66">${num}</span><span class="roomMain"><strong>${title}</strong><small>${sub}</small></span><span class="roomSide"><span class="hereBadge" hidden>Di sini</span><span class="roomArrow" aria-hidden="true">›</span></span></button>`;
+$('roomList').innerHTML =
+  roomRow(-1, 'L', '#e0a458', `Lobby · ${LOBBY_TITLE}`, 'Ruang sambutan') +
+  rooms.map((r, i) => roomRow(i, i + 1, ROOM_ACCENT_CSS[i],
+    `Ruang ${i + 1} · ${ROOM_TITLES[i]}`, `${r.name} · ${r.count} lukisan`)).join('');
+document.querySelectorAll('#roomList button').forEach(b => b.onclick = () => {
+  closeRoomPicker();
+  teleportToRoom(Number(b.dataset.room));
+});
+// Denah besarnya sendiri bisa di-tap per ruangan buat teleport.
+$('bigPlan').onclick = (e) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  const fx = (e.clientX - r.left) / r.width;
+  const padF = PLAN_PAD_BIG / 920;
+  const worldX = BUILD_MIN_X + (fx - padF) / (1 - padF * 2) * (BUILD_MAX_X - BUILD_MIN_X);
+  const room = worldX < PARTITIONS[0] ? -1
+    : Math.max(0, Math.min(rooms.length - 1, Math.round(worldX / ROOM_W)));
+  closeRoomPicker();
+  teleportToRoom(room);
+};
+function refreshRoomPicker() {
+  const cur = currentAreaIndex();
+  $('planSub').textContent = `Kamu di ${currentAreaName()} · tap ruangan lain buat pindah.`;
+  document.querySelectorAll('#roomList button').forEach(b => {
+    const active = Number(b.dataset.room) === cur;
+    b.classList.toggle('active', active);
+    const badge = b.querySelector('.hereBadge');
+    if (badge) badge.hidden = !active;
+  });
+  drawBigPlan();
+}
+$('minimapWrap').onclick = openRoomPicker;
+
+const CHARACTERS = [
+  { id: 'ucup', name: 'Ucup', desc: 'Tuan rumah galeri', file: 'assets/character/ucup-siap.glb', height: 1.48, embeddedAnims: true, img: 'assets/identity/loading-logo.webp', contain: true, bg: 'linear-gradient(165deg,#274b63,#1b1712 72%)' },
+  { id: 'zara', name: 'Zara Torres', desc: 'Street-art skater', file: 'assets/character/zara-torres.glb', height: 1.62, img: 'assets/character/zara-portrait.webp', bg: '#3a3a3a' },
+  { id: 'barnaby', name: 'Barnaby Polglase', desc: 'Storybook gothic', file: 'assets/character/barnaby-polglase.glb', height: 1.34, img: 'assets/character/barnaby-portrait.webp', bg: '#3a3a3a' },
+];
+let selectedCharacter = CHARACTERS[0];
+let characterLoadedFor = null;
+let charIndex = 0;
+let charDrag = null;
+let charSuppressClick = false;
+function layoutCharCarousel(dragOffset = 0, animate = true) {
+  const viewport = $('charViewport'), track = $('charTrack');
+  const slide = track.querySelector('.charSlide');
+  if (!viewport || !slide) return;
+  const slideW = slide.offsetWidth; // offsetWidth: tidak ikut scale kartu non-aktif
+  const x = (viewport.clientWidth - slideW) / 2 - charIndex * (slideW + 14) + dragOffset;
+  track.classList.toggle('snap', animate);
+  track.style.transform = `translateX(${x}px)`;
+}
+function selectCharacter(i, animate = true) {
+  charIndex = Math.max(0, Math.min(CHARACTERS.length - 1, i));
+  selectedCharacter = CHARACTERS[charIndex];
+  player.character = selectedCharacter.id;
+  player.name = selectedCharacter.name;
+  document.querySelectorAll('.charSlide').forEach((el, j) =>
+    el.classList.toggle('active', j === charIndex));
+  document.querySelectorAll('#charDots button').forEach((el, j) =>
+    el.setAttribute('aria-current', j === charIndex ? 'true' : 'false'));
+  $('charName').textContent = selectedCharacter.name;
+  $('charDesc').textContent = selectedCharacter.desc;
+  $('enterBtn').textContent = `Masuk sebagai ${selectedCharacter.name}`;
+  layoutCharCarousel(0, animate);
+}
+function buildCharSelect() {
+  const track = $('charTrack'), dots = $('charDots');
+  track.innerHTML = ''; dots.innerHTML = '';
+  CHARACTERS.forEach((ch, i) => {
+    const b = document.createElement('div');
+    b.className = 'charSlide' + (ch.contain ? ' contain' : '');
+    b.style.background = ch.bg;
+    b.dataset.index = i;
+    b.setAttribute('aria-hidden', 'true');
+    b.innerHTML = `<img src="${ch.img}" alt="">`;
+    track.appendChild(b);
+    const d = document.createElement('button');
+    d.type = 'button';
+    d.setAttribute('aria-label', `Ke karakter ${ch.name}`);
+    d.setAttribute('aria-current', 'false');
+    d.innerHTML = '<span></span>';
+    d.onclick = () => selectCharacter(i);
+    dots.appendChild(d);
+  });
+  charIndex = Math.max(0, CHARACTERS.indexOf(selectedCharacter));
+  selectCharacter(charIndex, false);
+  // Layout ulang setelah font/gambar menetap supaya kartu tengah pas.
+  requestAnimationFrame(() => layoutCharCarousel(0, false));
+}
+$('charPrev').onclick = () => selectCharacter((charIndex + CHARACTERS.length - 1) % CHARACTERS.length);
+$('charNext').onclick = () => selectCharacter((charIndex + 1) % CHARACTERS.length);
+$('charViewport').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') { e.preventDefault(); $('charPrev').click(); }
+  if (e.key === 'ArrowRight') { e.preventDefault(); $('charNext').click(); }
+});
+// Swipe ala game: drag mengikuti jari, lepas -> snap ke kartu terdekat
+// (transisi cubic-bezier tanpa bounce, sesuai better-motion).
+$('charViewport').addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.charArrow')) return;
+  charDrag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, dx: 0, t: performance.now(), moved: false };
+  try { $('charViewport').setPointerCapture(e.pointerId); } catch (_) {}
+});
+$('charViewport').addEventListener('pointermove', (e) => {
+  if (!charDrag || e.pointerId !== charDrag.id) return;
+  charDrag.dx = e.clientX - charDrag.startX;
+  if (Math.abs(charDrag.dx) > 6) charDrag.moved = true;
+  if (charDrag.moved) layoutCharCarousel(charDrag.dx, false);
+});
+function endCharDrag(e) {
+  if (!charDrag || e.pointerId !== charDrag.id) return;
+  const { dx, t, moved } = charDrag;
+  charDrag = null;
+  if (!moved) return;
+  charSuppressClick = true;
+  setTimeout(() => { charSuppressClick = false; }, 80);
+  const velocity = dx / Math.max(1, performance.now() - t);
+  let next = charIndex;
+  if (dx < -48 || velocity < -.45) next = charIndex + 1;
+  else if (dx > 48 || velocity > .45) next = charIndex - 1;
+  selectCharacter(next);
+}
+$('charViewport').addEventListener('pointerup', endCharDrag);
+$('charViewport').addEventListener('click', (e) => {
+  if (charSuppressClick || e.target.closest('.charArrow')) return;
+  const slide = e.target.closest('.charSlide');
+  if (slide) selectCharacter(Number(slide.dataset.index));
+});
+$('charViewport').addEventListener('pointercancel', endCharDrag);
+addEventListener('resize', () => layoutCharCarousel(0, false));
+if (params.has('char')) {
+  const found = CHARACTERS.find(c => c.id === params.get('char'));
+  if (found) { selectedCharacter = found; player.character = found.id; player.name = found.name; }
+}
+buildCharSelect();
+let entered = false;
+$('enterBtn').onclick = enterGallery;
+function enterGallery() {
+  entered = true;
+  if (characterLoadedFor !== selectedCharacter.id && typeof loadCharacter === 'function' && renderer) {
+    loadCharacter(selectedCharacter);
+  }
+  snapCamera = true;
+  $('hint').textContent = isTouch
+    ? 'Sentuh kiri buat jalan · geser kanan buat kamera · tap lukisan'
+    : 'WASD buat jalan · drag buat kamera · klik lukisan, klik lagi buat katalog';
+  $('entry').classList.add('hidden');
+  $('hud').classList.remove('hidden');
+  showRoomToast(currentAreaName());
+  setTimeout(() => $('hint').classList.add('faded'), 7000);
+}
+// Balik ke menu paling awal masuk: layar pilih karakter, mulai lagi dari lobby.
+function returnToEntryMenu() {
+  entered = false;
+  detailFromWorld = false;
+  camReturn = null;
+  camHold = null;
+  camAnim = null;
+  clearPaintingFocus();
+  hideJoystick();
+  velocity.x = velocity.z = 0;
+  keys.clear();
+  joy.x = joy.y = 0;
+  joy.active = false;
+  resetCanvasPointers();
+  player.position.x = LOBBY_X + .6;
+  player.position.z = 0;
+  player.heading = Math.PI / 2;
+  camYaw = -Math.PI / 2;
+  camPitch = 0.3;
+  camDist = 5.8;
+  snapCamera = true;
+  ['catalog', 'detail', 'roomPicker', 'planBackdrop'].forEach(id => $(id).classList.add('hidden'));
+  $('roomToast').classList.remove('show');
+  $('hint').classList.remove('faded');
+  $('hud').classList.add('hidden');
+  buildCharSelect();
+  $('enterBtn').disabled = false;
+  setLoadUI(100, 'Siap. Pilih karakter, lalu masuk lagi dari lobby.', true);
+  $('entry').classList.remove('hidden');
+  const card = document.querySelector('.entryCard');
+  if (card) card.scrollTop = 0;
+  updateRoomLabel();
+}
+$('menuBtn').onclick = returnToEntryMenu;
+let toastTimer = 0;
+function showRoomToast(text) {
+  const el = $('roomToast');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+}
+function currentAreaIndex() {
+  if (player.position.x < PARTITIONS[0]) return -1;
+  return Math.max(0, Math.min(rooms.length - 1, Math.round(player.position.x / ROOM_W)));
+}
+function currentAreaName() {
+  const ri = currentAreaIndex();
+  return ri < 0 ? `Lobby · ${LOBBY_TITLE}` : `Ruang ${ri + 1} · ${ROOM_TITLES[ri]}`;
+}
+function teleportToRoom(i) {
+  if (!entered) enterGallery();
+  clearPaintingFocus(); camHold = null; camReturn = null; camAnim = null; hideJoystick();
+  if (i < 0) {
+    player.position.x = LOBBY_X + .6;
+    player.position.z = 0;
+    player.heading = Math.PI / 2;
+    camYaw = -Math.PI / 2;
+  } else {
+    player.position.x = roomCenterX(i);
+    player.position.z = 1.55; // jalur runner, bebas bangku pandang
+    player.heading = Math.PI;
+    camYaw = 0;
+  }
+  velocity.x = velocity.z = 0;
+  snapCamera = true;
+  prioritizeTextures(i);
+  updateRoomLabel(true);
+}
+// Kamera selaras lukisan: posisi tegak lurus di depan lukisan, framing
+// pas selebar lukisan (jarak dihitung dari FOV + aspek layar).
+function paintingCamPose(p) {
+  const inward = p.z < 0 ? 1 : -1;
+  const aspect = Math.max(.45, innerWidth / Math.max(innerHeight, 1));
+  const vFov = 58 * Math.PI / 180;
+  const fitH = (p.h / 2 + .42) / Math.tan(vFov / 2);
+  const fitW = (p.w / 2 + .42) / (Math.tan(vFov / 2) * aspect);
+  const dist = Math.max(2.1, Math.min(4.4, Math.max(fitH, fitW)));
+  return {
+    pos: { x: p.x, y: p.y, z: p.z + inward * dist },
+    look: { x: p.x, y: p.y, z: p.z },
+    inward, dist,
+  };
+}
+function startCamAnim(fromPos, toPos, fromLook, toLook, dur = .95, onDone = null) {
+  if (typeof THREE === 'undefined' || !camera) { onDone?.(); return; }
+  const v = (o) => o.isVector3 ? o.clone() : new THREE.Vector3(o.x, o.y, o.z);
+  camAnim = { t: 0, dur, fromPos: v(fromPos), toPos: v(toPos), fromLook: v(fromLook), toLook: v(toLook), onDone };
+}
+function focusPainting(p, animate = false) {
+  if (!entered) enterGallery();
+  clearPaintingFocus(); camHold = null; camReturn = null;
+  resetCanvasPointers(); // bug katalog: pointer basi bikin drag tidak memutar
+  const inward = p.z < 0 ? 1 : -1;
+  player.position.x = p.x;
+  player.position.z = p.z + inward * 2.35;
+  player.heading = inward > 0 ? Math.PI : 0;
+  velocity.x = velocity.z = 0;
+  camYaw = inward > 0 ? 0 : Math.PI;
+  camPitch = .14;
+  camDist = 3.6;
+  prioritizeTextures(p.room);
+  updateRoomLabel();
+  if (animate && typeof THREE !== 'undefined' && camera) {
+    // Teleport pemain, lalu kamera meluncur selaras menghadap lukisan;
+    // sesudahnya drag orbit normal lagi (yaw/pitch/dist sudah diset di atas).
+    const pose = paintingCamPose(p);
+    const startPos = new THREE.Vector3(p.x + 1.6, 2.35, p.z + inward * 4.6);
+    camera.position.copy(startPos);
+    const startLook = new THREE.Vector3(player.position.x, 1.42, player.position.z);
+    snapCamera = false;
+    startCamAnim(startPos, pose.pos, startLook, pose.look, 1.0, () => {
+      camDist = Math.max(2.6, Math.min(8.5, pose.dist + 1.15));
+    });
+  } else {
+    snapCamera = true;
+  }
+}
+// Klik lukisan di dunia 3D, dua tahap:
+// 1) klik lukisan -> kamera beranimasi lurus selaras menghadap lukisan.
+// 2) klik lukisan yang sama lagi ATAU klik papan label di bawahnya ->
+//    masuk katalog/detail lukisan itu. Tutup detail: kamera pulang normal.
+function saveCamReturn() {
+  camReturn = {
+    yaw: camYaw, pitch: camPitch, dist: camDist,
+    pos: camera.position.clone(),
+    look: camLookCurrent ? camLookCurrent.clone()
+      : new THREE.Vector3(player.position.x, 1.42, player.position.z),
+  };
+}
+function openPaintingCatalog(p) {
+  if (typeof THREE !== 'undefined' && camera && !camReturn) saveCamReturn();
+  focusedPainting = p;
+  camAnim = null;
+  const pose = paintingCamPose(p);
+  camHold = { pos: new THREE.Vector3(pose.pos.x, pose.pos.y, pose.pos.z),
+              look: new THREE.Vector3(pose.look.x, pose.look.y, pose.look.z) };
+  showFocusChip(p);
+  openDetail(paintings.indexOf(p), true);
+}
+function focusPaintingFromWorld(p, viaLabel = false) {
+  if (typeof THREE === 'undefined' || !camera) { openDetail(paintings.indexOf(p)); return; }
+  hideJoystick();
+  if (viaLabel || focusedPainting === p) { openPaintingCatalog(p); return; }
+  resetCanvasPointers();
+  if (!focusedPainting) saveCamReturn(); // ganti lukisan: titik pulang tetap yang awal
+  focusedPainting = p;
+  camHold = null;
+  showFocusChip(p);
+  const pose = paintingCamPose(p);
+  startCamAnim(camera.position.clone(), pose.pos,
+    camLookCurrent ? camLookCurrent.clone() : camReturn.look, pose.look, .95, () => {
+      if (focusedPainting !== p) return;
+      camHold = { pos: new THREE.Vector3(pose.pos.x, pose.pos.y, pose.pos.z),
+                  look: new THREE.Vector3(pose.look.x, pose.look.y, pose.look.z) };
+    });
+}
+let lastArea = null;
+function updateRoomLabel(forceToast = false) {
+  const ri = currentAreaIndex();
+  player.room = ri;
+  $('roomLabel').textContent = currentAreaName();
+  if (entered && ri !== lastArea && lastArea !== null) showRoomToast(currentAreaName());
+  if (forceToast && entered) showRoomToast(currentAreaName());
+  lastArea = ri;
+  drawMinimap();
+  if (!$('roomPicker').classList.contains('hidden')) refreshRoomPicker();
+}
+const PLAN_PAD_BIG = 22; // dipakai drawPlan + hitung tap bigPlan
+function planAreas() {
+  return [{ x0: BUILD_MIN_X, x1: PARTITIONS[0], label: 'L', title: 'Lobby', count: null },
+    ...rooms.map((r, i) => ({ x0: roomCenterX(i) - ROOM_W / 2, x1: roomCenterX(i) + ROOM_W / 2,
+      label: String(i + 1), title: ROOM_TITLES[i], count: r.count }))];
+}
+function drawPlan(c, big) {
+  if (!c) return;
+  const g = c.getContext('2d');
+  const W = c.width, H = c.height;
+  g.clearRect(0, 0, W, H);
+  const pad = big ? PLAN_PAD_BIG : 4, top = big ? 64 : 5, bottom = big ? 26 : 5;
+  const cellH = H - top - bottom;
+  const px = (x) => pad + (x - BUILD_MIN_X) / (BUILD_MAX_X - BUILD_MIN_X) * (W - pad * 2);
+  const pz = (z) => top + (z + ROOM_D / 2) / ROOM_D * cellH;
+  const cur = currentAreaIndex();
+  const rr = (x, y, w, h, r) => {
+    g.beginPath();
+    if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h);
+  };
+  // Slab lantai gedung (denah besar saja); denah mini tampil langsung tanpa box.
+  if (big) {
+    rr(pad - 10, top - 12, W - (pad - 10) * 2, cellH + 24, 22);
+    g.fillStyle = 'rgba(244,241,234,.05)'; g.fill();
+    g.strokeStyle = 'rgba(244,241,234,.16)'; g.lineWidth = 2; g.stroke();
+  }
+  planAreas().forEach((a, i) => {
+    const x0 = px(a.x0), x1 = px(a.x1), cx = (x0 + x1) / 2;
+    const active = i - 1 === cur;
+    const accent = i === 0 ? '#e0a458' : ROOM_ACCENT_CSS[i - 1];
+    const inset = big ? 3 : 1.5;
+    rr(x0 + inset, top, x1 - x0 - inset * 2, cellH, big ? 16 : 7);
+    if (active) { g.fillStyle = 'rgba(224,164,88,.94)'; g.fill(); }
+    else if (big) { g.globalAlpha = .17; g.fillStyle = accent; g.fill(); g.globalAlpha = 1; }
+    else { g.fillStyle = 'rgba(16,13,10,.58)'; g.fill(); }
+    if (active) g.strokeStyle = '#e0a458';
+    else if (big) { g.globalAlpha = .6; g.strokeStyle = accent; }
+    else g.strokeStyle = 'rgba(244,241,234,.55)';
+    g.lineWidth = big ? 3 : 2;
+    g.stroke(); g.globalAlpha = 1;
+    // Tanda lukisan di dinding utara/selatan (denah besar).
+    if (big && i > 0) {
+      g.fillStyle = active ? 'rgba(23,20,16,.55)' : 'rgba(244,241,234,.8)';
+      paintings.filter(p => p.room === i - 1).forEach(p => {
+        const w = Math.max(12, px(p.x + p.w / 2) - px(p.x - p.w / 2));
+        rr(px(p.x) - w / 2, p.z < 0 ? top + 8 : H - bottom - 13, w, 5, 2.5);
+        g.fill();
+      });
+    }
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    if (!big) {
+      g.fillStyle = active ? '#171410' : 'rgba(244,241,234,.92)';
+      g.font = '700 20px ui-sans-system, sans-serif';
+      g.fillText(a.label, cx, H / 2 + 1);
+      return;
+    }
+    const cy = top + cellH / 2;
+    g.fillStyle = active ? '#171410' : 'rgba(244,241,234,.94)';
+    g.font = '800 44px "Bricolage Grotesque", ui-sans-system, sans-serif';
+    g.fillText(a.label, cx, cy - 52);
+    const words = a.title.split(' ');
+    const lines = words.length > 2 ? [words.slice(0, 2).join(' '), words.slice(2).join(' ')] : [a.title];
+    g.font = '600 22px ui-sans-system, sans-serif';
+    g.fillStyle = active ? 'rgba(23,20,16,.85)' : 'rgba(244,241,234,.78)';
+    lines.forEach((line, li) =>
+      g.fillText(line, cx, cy - 6 + li * 28 + (lines.length === 1 ? 64 : 0), x1 - x0 - 16));
+    if (a.count) {
+      g.font = '500 17px ui-sans-system, sans-serif';
+      g.fillStyle = active ? 'rgba(23,20,16,.66)' : 'rgba(244,241,234,.52)';
+      g.fillText(`${a.count} lukisan`, cx, cy + 66);
+    }
+  });
+  // Celah pintu tengah di tiap partisi: benar-benar dilubangi.
+  const doorH = cellH * (2.8 / ROOM_D);
+  g.globalCompositeOperation = 'destination-out';
+  PARTITIONS.forEach(x => g.fillRect(px(x) - (big ? 5 : 2.5), top + cellH / 2 - doorH / 2, big ? 10 : 5, doorH));
+  g.globalCompositeOperation = 'source-over';
+  // Posisi pemain: titik putih bering aksen (+ label "Kamu" di denah besar).
+  const mx = px(player.position.x), mz = pz(player.position.z);
+  g.beginPath(); g.arc(mx, mz, big ? 14 : 8, 0, Math.PI * 2);
+  g.fillStyle = 'rgba(224,164,88,.35)'; g.fill();
+  g.beginPath(); g.arc(mx, mz, big ? 8 : 5, 0, Math.PI * 2);
+  g.fillStyle = '#fff'; g.fill();
+  g.strokeStyle = '#171410'; g.lineWidth = 2; g.stroke();
+  if (big) {
+    // Label "Kamu" di margin atas denah + garis penunjuk, biar tidak
+    // menimpa nomor/judul sel (sel lobby sempit).
+    const lw = 86, lh = 36;
+    const lx = Math.max(pad, Math.min(W - pad - lw, mx - lw / 2));
+    const ly = 12;
+    g.strokeStyle = 'rgba(224,164,88,.75)'; g.lineWidth = 2;
+    g.setLineDash([4, 4]);
+    g.beginPath(); g.moveTo(mx, ly + lh + 4); g.lineTo(mx, mz - 17); g.stroke();
+    g.setLineDash([]);
+    rr(lx, ly, lw, lh, 18);
+    g.fillStyle = '#f4f1ea'; g.fill();
+    g.fillStyle = '#171410';
+    g.font = '700 21px ui-sans-system, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('Kamu', lx + lw / 2, ly + lh / 2 + 1);
+  }
+}
+function drawMinimap() { drawPlan($('minimap'), false); }
+function drawBigPlan() { drawPlan($('bigPlan'), true); }
+
+// ---------- Loading progress jujur ----------
+let loadDone = 0, loadTotal = 1;
+function setLoadUI(pct, text, done) {
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  $('loadBar').style.width = `${Math.max(4, clamped)}%`;
+  $('loadPct').textContent = `${clamped}%`;
+  $('loadWrap').setAttribute('aria-valuenow', String(clamped));
+  $('loadBox').classList.toggle('done', !!done);
+  if (text) $('loadText').textContent = text;
+}
+function setProgress(done, total, text) {
+  loadDone = done; loadTotal = total;
+  const finished = done >= total;
+  setLoadUI(total ? done / total * 100 : 100,
+    finished ? 'Siap. Lukisan ruangan lain dimuat sambil jalan.' : text, finished);
+  if (finished) $('enterBtn').disabled = false;
+}
+
+// ---------- Three.js ----------
+let renderer, scene, camera, clock;
+let ucup, ucupInner, mixer, actions = {}, currentAction = null, bones = {};
+let waveUntil = 0, waveStart = 0;
+let WAVE_MS = 2000; // diset dari durasi clip Wave GLB Mondo
+let camYaw = -Math.PI / 2, camPitch = 0.3, camDist = 5.8, snapCamera = true;
+let camLookCurrent = null; // titik pandang kamera frame terakhir (buat tween balik)
+// Pencahayaan redup dramatis: ambient rendah, lukisan jadi titik terang.
+// Hanya 6 SpotLight asli yang bergilir (fade) ke lukisan terdekat pemain —
+// 46 spotlight asli terlalu berat buat HP. Semua lukisan tetap dapat pool
+// cahaya palsu + berkas kerucut + emissive tipis, jadi tidak ada yang gelap
+// total dan warna tidak washed out / overexposed di tengah.
+const SPOT_INTENSITY = 8.5; // sorot netral hangat, jarak kepala->lukisan ~3,2 m
+const SPOT_POOL_SIZE = 6;
+const spotPool = []; // {light, painting, want, fade}
+const coneMeshes = []; // {mesh, painting} berkas kerucut, dicull per jarak
+const flickerLamps = []; // lampu gantung berkedip: {light, bulb, sprite, base, pattern, phase}
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const velocity = { x: 0, z: 0 };
+let camTargetSmooth = null;
+const keys = new Set();
+const joy = { x: 0, y: 0, active: false };
+const paintingMeshes = [];
+const labelMeshes = []; // papan label di bawah lukisan: target klik sendiri
+const textureQueue = [];
+let texturesLoading = 0;
+const propColliders = [];
+const propBoxes = [];
+const isTouch = matchMedia('(pointer: coarse)').matches;
+
+function canvasTexture(draw, w = 512, h = 512) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+function seededRandom(seed) {
+  let s = seed % 2147483647;
+  if (s <= 0) s += 2147483646;
+  return () => (s = s * 16807 % 2147483647) / 2147483647;
+}
+function woodFloorTexture() {
+  return canvasTexture((g, w, h) => {
+    const rnd = seededRandom(12345);
+    g.fillStyle = '#3d2c1c'; g.fillRect(0, 0, w, h);
+    const rows = 8;
+    for (let r = 0; r < rows; r++) {
+      const y = r * h / rows;
+      g.fillStyle = ['#4a3620', '#3a2a18', '#52402a', '#41301e'][r % 4];
+      g.fillRect(0, y, w, h / rows - 3);
+      g.strokeStyle = 'rgba(18,10,4,.5)';
+      for (let i = 0; i < 26; i++) {
+        g.beginPath();
+        const yy = y + 4 + rnd() * (h / rows - 10);
+        g.moveTo(0, yy); g.bezierCurveTo(w * .3, yy + 3, w * .7, yy - 3, w, yy + 2); g.stroke();
+      }
+      g.fillStyle = 'rgba(10,5,2,.8)';
+      g.fillRect(((r * 197) % w), y, 4, h / rows - 3);
+      // Noda kusam + goresan
+      for (let i = 0; i < 14; i++) {
+        g.fillStyle = `rgba(0,0,0,${.05 + rnd() * .12})`;
+        g.beginPath(); g.ellipse(rnd() * w, y + rnd() * h / rows, 12 + rnd() * 42, 4 + rnd() * 9, rnd() * 3, 0, 7); g.fill();
+      }
+    }
+    // Cipratan cat di lantai
+    const cols = ['#c1271b', '#1d4e9e', '#f5d76e', '#14100b', '#f3ead8'];
+    for (let i = 0; i < 150; i++) {
+      g.fillStyle = cols[i % cols.length];
+      g.globalAlpha = .18 + rnd() * .34;
+      const x = rnd() * w, y = rnd() * h, r = 1 + rnd() * 5;
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      if (rnd() > .72) { g.fillRect(x, y, 14 + rnd() * 38, 2); }
+    }
+    g.globalAlpha = 1;
+  });
+}
+function wallTexture() {
+  // Plester putih kotor: noda, retak rambut, bekas blok cat pudar.
+  // Coretan besar dipasang sebagai decal terpisah di zona aman,
+  // supaya area di sekitar bingkai lukisan tetap polos.
+  return canvasTexture((g, w, h) => {
+    const rnd = seededRandom(777);
+    g.fillStyle = '#e9e0cb'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) {
+      g.fillStyle = `rgba(${110 + rnd() * 60},${88 + rnd() * 44},${52 + rnd() * 30},${rnd() * .13})`;
+      g.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 5, 2 + rnd() * 5);
+    }
+    for (let i = 0; i < 26; i++) {
+      g.fillStyle = `rgba(96,74,44,${.05 + rnd() * .1})`;
+      g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 22 + rnd() * 80, 12 + rnd() * 46, rnd() * 3, 0, 7); g.fill();
+    }
+    // Bekas blok cat kasar yang meleleh, sangat pudar di tekstur dasar
+    const cols = ['rgba(193,39,27,.16)', 'rgba(29,78,158,.15)', 'rgba(245,215,110,.2)', 'rgba(20,16,11,.13)'];
+    for (let i = 0; i < 13; i++) {
+      const x = rnd() * w, y = rnd() * h * .7, bw = 40 + rnd() * 110, bh = 26 + rnd() * 60;
+      g.fillStyle = cols[i % cols.length];
+      g.fillRect(x, y, bw, bh);
+      for (let d = 0; d < 6; d++) g.fillRect(x + rnd() * bw, y + bh, 3 + rnd() * 4, 14 + rnd() * 54);
+    }
+    // Cipratan cat menyebar di plester
+    const spCols = ['rgba(193,39,27,.5)', 'rgba(29,78,158,.48)', 'rgba(214,164,32,.5)', 'rgba(20,16,11,.5)'];
+    for (let i = 0; i < 220; i++) {
+      g.fillStyle = spCols[Math.floor(rnd() * spCols.length)];
+      g.beginPath(); g.arc(rnd() * w, rnd() * h, .8 + rnd() * 3.6, 0, 7); g.fill();
+      if (rnd() > .8) g.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 3, 10 + rnd() * 42);
+    }
+    // Retak rambut gemetar
+    g.strokeStyle = 'rgba(52,40,24,.4)'; g.lineWidth = 1.4;
+    for (let i = 0; i < 12; i++) {
+      let x = rnd() * w, y = rnd() * h * .5;
+      g.beginPath(); g.moveTo(x, y);
+      for (let s = 0; s < 7; s++) { x += (rnd() - .5) * 44; y += 16 + rnd() * 30; g.lineTo(x, y); }
+      g.stroke();
+    }
+  });
+}
+function blockPaintTexture() {
+  // Pita bawah dinding: blok cat kasar merah/biru/kuning/hitam yang meleleh.
+  return canvasTexture((g, w, h) => {
+    const rnd = seededRandom(4242);
+    g.fillStyle = '#ddd2b8'; g.fillRect(0, 0, w, h);
+    const cols = ['#c1271b', '#1d4e9e', '#f5d76e', '#14100b', '#e9e0cb'];
+    let x = 0;
+    while (x < w) {
+      const bw = 80 + rnd() * 170;
+      g.fillStyle = cols[Math.floor(rnd() * cols.length)];
+      g.globalAlpha = .82 + rnd() * .18;
+      g.fillRect(x, rnd() * 26, bw, h * (.55 + rnd() * .45));
+      for (let d = 0; d < 4; d++) {
+        const dx = x + rnd() * bw;
+        g.fillRect(dx, h * .5, 3 + rnd() * 5, h * (.2 + rnd() * .5));
+      }
+      x += bw + rnd() * 14;
+    }
+    g.globalAlpha = 1;
+    for (let i = 0; i < 700; i++) {
+      g.fillStyle = `rgba(40,28,14,${rnd() * .2})`;
+      g.fillRect(rnd() * w, rnd() * h, 3, 3);
+    }
+  });
+}
+const carpetCache = new Map();
+function carpetTexture(base, stain) {
+  const key = base + stain;
+  if (carpetCache.has(key)) { const c = carpetCache.get(key).clone(); c.needsUpdate = true; return c; }
+  const tex = canvasTexture((g, w, h) => {
+    const rnd = seededRandom(base.length * 977 + stain.length);
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5200; i++) {
+      g.fillStyle = `rgba(0,0,0,${rnd() * .22})`;
+      g.fillRect(rnd() * w, rnd() * h, 2, 2);
+    }
+    for (let i = 0; i < 34; i++) {
+      g.fillStyle = stain;
+      g.globalAlpha = .06 + rnd() * .16;
+      g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 8 + rnd() * 34, 5 + rnd() * 16, rnd() * 3, 0, 7); g.fill();
+    }
+    const cols = ['#f5d76e', '#1d4e9e', '#f3ead8', '#14100b'];
+    for (let i = 0; i < 60; i++) {
+      g.fillStyle = cols[i % cols.length]; g.globalAlpha = .3 + rnd() * .5;
+      g.beginPath(); g.arc(rnd() * w, rnd() * h, 1 + rnd() * 4, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+  });
+  carpetCache.set(key, tex);
+  const c = tex.clone(); c.needsUpdate = true; return c;
+}
+// Coretan oil stick orisinal: figur/wajah primitif, mata, tulang, panah,
+// angka, diagram asal, kata dicoret. Garis gemetar dan menumpuk.
+const scribblePool = [];
+function getScribble(i) {
+  const words = ['SIAPA?', 'BISING', 'JANGAN LIHAT', 'HAH?', 'DIAM!', 'LUPA', 'SUARA?', 'TIGA!', 'KENAPA?', 'PULANG?', 'SALAH!', 'LAGI!'];
+  const idx = ((i % words.length) + words.length) % words.length;
+  if (!scribblePool[idx]) scribblePool[idx] = scribbleTexture(1000 + idx * 137, words[idx]);
+  return scribblePool[idx];
+}
+function scribbleTexture(seed, word) {
+  const c = document.createElement('canvas'); c.width = 640; c.height = 320;
+  const g = c.getContext('2d');
+  const rnd = seededRandom(seed);
+  const cols = ['#14100b', '#c1271b', '#1d4e9e', '#14100b'];
+  const col = () => cols[Math.floor(rnd() * cols.length)];
+  const tremble = (pts, width, color) => {
+    g.strokeStyle = color; g.lineWidth = width; g.lineCap = 'round'; g.lineJoin = 'round';
+    for (let pass = 0; pass < 2; pass++) {
+      g.globalAlpha = pass ? .45 : .92;
+      g.beginPath();
+      pts.forEach(([x, y], i) => {
+        const jx = x + (rnd() - .5) * 5, jy = y + (rnd() - .5) * 5;
+        if (i === 0) g.moveTo(jx, jy); else g.lineTo(jx, jy);
+      });
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  };
+  const circle = (x, y, r, width, color) => {
+    const pts = [];
+    for (let a = 0; a <= Math.PI * 2 + .4; a += .42) pts.push([x + Math.cos(a) * r * (1 + (rnd() - .5) * .14), y + Math.sin(a) * r * (1 + (rnd() - .5) * .14)]);
+    tremble(pts, width, color);
+  };
+  // Wajah primitif
+  const fx = 90 + rnd() * 90, fy = 96 + rnd() * 50, fr = 52 + rnd() * 26;
+  circle(fx, fy, fr, 7, col());
+  circle(fx - fr * .36, fy - fr * .18, 8 + rnd() * 5, 6, col());
+  circle(fx + fr * .34, fy - fr * .24, 11 + rnd() * 6, 6, col());
+  tremble([[fx - fr * .45, fy + fr * .42], [fx - fr * .1, fy + fr * .3], [fx + fr * .2, fy + fr * .48], [fx + fr * .5, fy + fr * .34]], 6, col());
+  for (let i = 0; i < 6; i++) tremble([[fx - fr + i * fr * .34, fy - fr * .92], [fx - fr * .8 + i * fr * .3, fy - fr * 1.3 - rnd() * 16]], 5, col());
+  // Figur tongkat + tulang
+  const bx = 300 + rnd() * 70, by = 92;
+  circle(bx, by, 24, 6, col());
+  tremble([[bx, by + 24], [bx - 8, by + 96]], 7, col());
+  tremble([[bx - 4, by + 48], [bx - 52, by + 78]], 6, col());
+  tremble([[bx - 2, by + 44], [bx + 48, by + 18]], 6, col());
+  tremble([[bx - 8, by + 96], [bx - 40, by + 152]], 6, col());
+  tremble([[bx - 8, by + 96], [bx + 34, by + 150]], 6, col());
+  const boneX = 452 + rnd() * 40, boneY = 70 + rnd() * 40;
+  tremble([[boneX, boneY], [boneX + 74, boneY + 34]], 9, col());
+  [[boneX, boneY], [boneX + 74, boneY + 34]].forEach(([x, y]) => { circle(x - 9, y - 8, 11, 6, col()); circle(x + 9, y + 8, 11, 6, col()); });
+  // Mata besar
+  const ex = 520 + rnd() * 50, ey = 196 + rnd() * 30;
+  tremble([[ex - 58, ey], [ex - 20, ey - 34], [ex + 24, ey - 32], [ex + 58, ey]], 7, col());
+  tremble([[ex - 58, ey], [ex - 16, ey + 30], [ex + 28, ey + 28], [ex + 58, ey]], 7, col());
+  circle(ex, ey, 15, 7, '#c1271b');
+  // Panah + diagram asal + angka
+  const ax = 70 + rnd() * 60, ay = 252;
+  tremble([[ax, ay], [ax + 130, ay - 26]], 7, '#c1271b');
+  tremble([[ax + 130, ay - 26], [ax + 102, ay - 34]], 7, '#c1271b');
+  tremble([[ax + 130, ay - 26], [ax + 112, ay - 2]], 7, '#c1271b');
+  g.strokeStyle = col(); g.lineWidth = 4;
+  g.strokeRect(252 + rnd() * 30, 226, 74, 52);
+  tremble([[262, 278], [292, 238], [322, 264]], 4, col());
+  g.fillStyle = col();
+  g.font = '44px "Permanent Marker", cursive';
+  g.fillText(String(3 + Math.floor(rnd() * 40)), 356 + rnd() * 40, 282);
+  g.font = '30px "Permanent Marker", cursive';
+  g.fillText('x' + Math.floor(rnd() * 9), 120 + rnd() * 60, 66);
+  // Kata dicoret
+  if (word) {
+    g.save();
+    g.translate(392, 168);
+    g.rotate((rnd() - .5) * .14);
+    g.font = '52px "Permanent Marker", cursive';
+    g.fillStyle = col();
+    g.fillText(word, 0, 0);
+    const tw = g.measureText(word).width;
+    tremble([[-8, -16], [tw + 10, -24]], 8, '#c1271b');
+    tremble([[-4, 8], [tw + 4, 2]], 5, '#14100b');
+    g.restore();
+  }
+  // Mata/angka/panah tambahan + cipratan, biar makin berantakan
+  for (let i = 0; i < 4; i++) {
+    const mx = 40 + rnd() * 560, my = 36 + rnd() * 248;
+    circle(mx, my, 7 + rnd() * 13, 5, col());
+    g.fillStyle = '#c1271b'; g.beginPath(); g.arc(mx, my, 3.4, 0, 7); g.fill();
+  }
+  g.font = '34px "Permanent Marker", cursive';
+  for (let i = 0; i < 3; i++) { g.fillStyle = col(); g.fillText(String(Math.floor(rnd() * 90) + 3), 30 + rnd() * 540, 50 + rnd() * 250); }
+  for (let i = 0; i < 130; i++) {
+    g.fillStyle = col(); g.globalAlpha = .35 + rnd() * .6;
+    g.beginPath(); g.arc(rnd() * 640, rnd() * 320, .8 + rnd() * 3.2, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
+  // Tumpukan garis acak
+  for (let i = 0; i < 18; i++) {
+    const x = rnd() * 620, y = rnd() * 300;
+    tremble([[x, y], [x + (rnd() - .5) * 130, y + (rnd() - .5) * 60]], 3 + rnd() * 4, col());
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+function paintedTitleTexture(title, sub, color) {
+  const c = document.createElement('canvas'); c.width = 1280; c.height = 300;
+  const g = c.getContext('2d');
+  const rnd = seededRandom(title.length * 331 + 17);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  let size = 118;
+  g.font = `${size}px "Permanent Marker", cursive`;
+  while (g.measureText(title).width > 1180 && size > 44) { size -= 6; g.font = `${size}px "Permanent Marker", cursive`; }
+  g.save();
+  g.translate(640, 112);
+  g.rotate(-.012);
+  g.fillStyle = color;
+  g.fillText(title, 0, 0);
+  g.globalAlpha = .35;
+  g.fillText(title, 3, 3);
+  g.restore();
+  g.globalAlpha = 1;
+  // Garis bawah coretan + subjudul kecil
+  g.strokeStyle = '#c1271b'; g.lineWidth = 9; g.lineCap = 'round';
+  g.beginPath();
+  for (let x = 190; x <= 1090; x += 60) {
+    const y = 196 + (rnd() - .5) * 10;
+    if (x === 190) g.moveTo(x, y); else g.lineTo(x, y);
+  }
+  g.stroke();
+  g.font = '42px "Permanent Marker", cursive';
+  g.fillStyle = '#3d362b';
+  g.fillText(sub, 640, 252);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+// Anyaman canvas prosedural: satu tekstur kecil 128px, di-tile & dipakai
+// ulang semua lukisan sebagai bumpMap. Warna lukisan tidak diubah.
+function weaveTexture() {
+  const s = 128, data = new Uint8Array(s * s * 4);
+  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+    const thread = ((x >> 1) + (y >> 1)) % 2 === 0;
+    const v = 122 + (thread ? 74 : -66) + Math.round(30 * Math.sin(x * 1.7) * Math.cos(y * 1.7));
+    const i = (y * s + x) * 4;
+    data[i] = data[i + 1] = data[i + 2] = Math.max(0, Math.min(255, v));
+    data[i + 3] = 255;
+  }
+  const t = new THREE.DataTexture(data, s, s);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.needsUpdate = true;
+  return t;
+}
+function glowTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,214,130,.95)');
+  grad.addColorStop(.35, 'rgba(255,176,72,.42)');
+  grad.addColorStop(1, 'rgba(255,150,40,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+// Pool cahaya spotlight: gradasi radial netral hangat, falloff jelas ke
+// tepi. Dipakai instanced di dinding belakang tiap lukisan + lantai depannya.
+function poolTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(128, 128, 4, 128, 128, 128);
+  grad.addColorStop(0, 'rgba(255,238,210,.92)');
+  grad.addColorStop(.42, 'rgba(255,222,168,.5)');
+  grad.addColorStop(.74, 'rgba(255,205,140,.16)');
+  grad.addColorStop(1, 'rgba(255,196,128,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(c);
+}
+// Kepala spotlight di rel plafon depan tiap dinding lukisan, berkas kerucut
+// tembus pandang, dan pool palsu dinding/lantai. Instanced/shared material
+// supaya murah di HP; cahaya aslinya dari pool 6 SpotLight (updateLighting).
+function buildSpotlightFixtures() {
+  const poolTex = poolTexture();
+  const wallPool = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: .52,
+      depthWrite: false, blending: THREE.AdditiveBlending }),
+    paintings.length);
+  const floorPool = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: .24,
+      depthWrite: false, blending: THREE.AdditiveBlending }),
+    paintings.length + PARTITIONS.length);
+  wallPool.renderOrder = 2; floorPool.renderOrder = 2;
+  const headGeo = new THREE.CylinderGeometry(.055, .075, .24, 12);
+  const heads = new THREE.InstancedMesh(headGeo,
+    new THREE.MeshStandardMaterial({ color: 0x171310, roughness: .45, metalness: .55 }),
+    paintings.length);
+  const lenses = new THREE.InstancedMesh(
+    new THREE.CircleGeometry(.052, 14),
+    new THREE.MeshBasicMaterial({ color: 0xffe9c4 }),
+    paintings.length);
+  // Berkas kerucut: terang di kepala, memudar ke lukisan, tepi siluet lembut.
+  const coneMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: { uColor: { value: new THREE.Color(0xffd9a3) }, uOpacity: { value: .22 } },
+    vertexShader: `
+      varying vec2 vUv; varying vec3 vNormal; varying vec3 vView;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vNormal = normalMatrix * normal;
+        vView = -mv.xyz;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor; uniform float uOpacity;
+      varying vec2 vUv; varying vec3 vNormal; varying vec3 vView;
+      void main() {
+        float facing = abs(dot(normalize(vNormal), normalize(vView)));
+        float alpha = uOpacity * vUv.y * vUv.y * smoothstep(0.0, 0.6, facing);
+        gl_FragColor = vec4(uColor, alpha);
+      }`,
+  });
+  const coneGeo = new THREE.ConeGeometry(1.34, 1, 24, 1, true);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(),
+    pos = new THREE.Vector3(), scl = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  paintings.forEach((p, i) => {
+    const inward = p.z < 0 ? 1 : -1;
+    const head = new THREE.Vector3(p.x, 3.92, p.z + inward * 2.55);
+    const target = new THREE.Vector3(p.x, p.y, p.z);
+    // Pool dinding: di belakang bingkai, di depan plester + pita blok cat.
+    q.setFromEuler(new THREE.Euler(0, p.rotY, 0));
+    m4.compose(pos.set(p.x, p.y, inward < 0 ? ROOM_D / 2 - .06 : -ROOM_D / 2 + .06),
+      q, scl.set(p.w + 1.9, p.h + 1.7, 1));
+    wallPool.setMatrixAt(i, m4);
+    // Pool lantai: elips tumpahan cahaya di depan lukisan.
+    q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+    m4.compose(pos.set(p.x, .03, p.z + inward * 1.5), q, scl.set(p.w + 1.3, 2.7, 1));
+    floorPool.setMatrixAt(i, m4);
+    // Kepala + lensa mengarah ke lukisan (sumbu Y silinder = arah berkas).
+    const axis = head.clone().sub(target).normalize();
+    q.setFromUnitVectors(up, axis);
+    m4.compose(head, q, scl.set(1, 1, 1));
+    heads.setMatrixAt(i, m4);
+    const lensPos = head.clone().addScaledVector(axis, -.125);
+    const lensQ = new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, 0, 1), axis.clone().negate());
+    m4.compose(lensPos, lensQ, scl.set(1, 1, 1));
+    lenses.setMatrixAt(i, m4);
+    // Kerucut berkas: puncak di kepala, alas menyentuh lukisan.
+    const len = head.distanceTo(target);
+    const cone = new THREE.Mesh(coneGeo, coneMat);
+    cone.position.copy(head).add(target).multiplyScalar(.5);
+    cone.quaternion.setFromUnitVectors(up, axis);
+    cone.scale.set(1, len, 1);
+    cone.renderOrder = 3;
+    scene.add(cone);
+    coneMeshes.push({ mesh: cone, painting: p });
+    // Tangkai pendek kepala -> rel.
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, .2, 6),
+      heads.material);
+    stem.position.set(p.x, 4.02, head.z);
+    scene.add(stem);
+  });
+  // Tumpahan cahaya redup di lantai tiap pintu: jalur jalan terbaca,
+  // pintu tidak gelap total walau ambient rendah.
+  PARTITIONS.forEach((x, i) => {
+    q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+    m4.compose(pos.set(x, .028, 0), q, scl.set(3.4, 3.1, 1));
+    floorPool.setMatrixAt(paintings.length + i, m4);
+  });
+  scene.add(wallPool); scene.add(floorPool); scene.add(heads); scene.add(lenses);
+  // Rel spotlight sepanjang dinding lukisan tiap ruangan + gantungan plafon.
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x201913, roughness: .5, metalness: .5 });
+  rooms.forEach((_, i) => {
+    [-1, 1].forEach(side => {
+      const z = side * (ROOM_D / 2 - 2.71); // sejajar kepala spotlight
+      box(16.4, .07, .09, railMat, roomCenterX(i), 4.12, z);
+      [-7.4, -2.5, 2.5, 7.4].forEach(off =>
+        box(.035, .28, .035, railMat, roomCenterX(i) + off, 4.26, z));
+    });
+  });
+}
+function labelTexture(p) {
+  const seed = [...p.id].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7);
+  const rnd = seededRandom(seed * 977 + 13);
+  const variant = seed % 4; // 0 bengkok, 1 retak, 2 sobek, 3 miring kumuh
+  const c = document.createElement('canvas'); c.width = 320; c.height = 96;
+  const g = c.getContext('2d');
+  const bases = ['#e8dcc0', '#ddd0ae', '#e2d4b4', '#d8c69c'];
+  g.fillStyle = bases[variant]; g.fillRect(0, 0, 320, 96);
+  // Kumuh: noda, cipratan, bekas air, debu
+  for (let i = 0; i < 46; i++) {
+    g.fillStyle = `rgba(${86 + rnd() * 50},${62 + rnd() * 36},${30 + rnd() * 22},${.08 + rnd() * .22})`;
+    g.beginPath(); g.ellipse(rnd() * 320, rnd() * 96, 4 + rnd() * 34, 3 + rnd() * 13, rnd() * 3, 0, 7); g.fill();
+  }
+  const cols = ['#c1271b', '#1d4e9e', '#14100b', '#8a6a1c'];
+  for (let i = 0; i < 26; i++) {
+    g.fillStyle = cols[Math.floor(rnd() * cols.length)]; g.globalAlpha = .25 + rnd() * .55;
+    g.beginPath(); g.arc(rnd() * 320, rnd() * 96, .8 + rnd() * 3.4, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
+  g.strokeStyle = 'rgba(70,50,26,.55)'; g.lineWidth = 3;
+  for (let i = 0; i < 5; i++) { // serat kayu papan
+    g.beginPath(); const y = 10 + rnd() * 76;
+    g.moveTo(0, y); g.bezierCurveTo(100, y + (rnd() - .5) * 9, 220, y + (rnd() - .5) * 9, 320, y + (rnd() - .5) * 6); g.stroke();
+  }
+  if (variant === 1 || variant === 3) { // retak menjalar
+    g.strokeStyle = 'rgba(28,18,8,.85)'; g.lineWidth = 2.6;
+    for (let i = 0; i < 3; i++) {
+      let x = rnd() * 320, y = 0; g.beginPath(); g.moveTo(x, y);
+      while (y < 96) { x += (rnd() - .5) * 34; y += 9 + rnd() * 15; g.lineTo(x, y); }
+      g.stroke();
+    }
+  }
+  g.strokeStyle = '#241708'; g.lineWidth = 6; g.strokeRect(3, 3, 314, 90);
+  g.fillStyle = variant % 2 ? '#1d4e9e' : '#c1271b'; g.fillRect(0, 0, 320, 9);
+  g.save();
+  g.translate(160, 50); g.rotate((rnd() - .5) * .05);
+  g.fillStyle = '#171008'; g.textAlign = 'center';
+  g.font = '34px "Permanent Marker", cursive'; g.fillText(`No. ${p.id}`, 0, -4);
+  g.font = '21px "Permanent Marker", cursive'; g.fillStyle = '#1d4e9e';
+  g.fillText(`Ruang ${p.room + 1}`, 0, 26);
+  g.restore();
+  // Paku karat di sudut
+  [[16, 16], [304, 16], [16, 80], [304, 80]].forEach(([x, y]) => {
+    if (rnd() < .22) return;
+    g.fillStyle = '#5a3a1c'; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill();
+    g.fillStyle = 'rgba(140,70,30,.5)'; g.fillRect(x - 1.5, y, 3, 12 + rnd() * 16);
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+function textTexture(lines, { w = 1024, h = 256, bg = '#f3ead8', fg = '#14100b', accent = '#c1271b', align = 'center' } = {}) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  g.strokeStyle = accent; g.lineWidth = 10; g.strokeRect(8, 8, w - 16, h - 16);
+  g.textAlign = align; g.textBaseline = 'middle';
+  const x = align === 'center' ? w / 2 : 48;
+  lines.forEach((ln, i) => {
+    g.fillStyle = ln.color || fg;
+    g.font = `${ln.size || 64}px "Permanent Marker", cursive`;
+    g.fillText(ln.text, x, h * (i + .5) / lines.length + (ln.dy || 0), w - 90);
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+function signPlane(lines, w, h, opts = {}) {
+  // MeshBasic tidak kena cahaya: warna dikalikan redup supaya papan tidak
+  // menyala sendiri di ruangan dramatis, teks tetap terbaca.
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ map: textTexture(lines, opts), color: 0xa89c84 }));
+  return m;
+}
+
+async function init() {
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: $('scene'), antialias: !isTouch, powerPreference: 'high-performance' });
+  } catch (e) {
+    console.error(e);
+    $('entry').classList.add('hidden');
+    $('fallback').classList.remove('hidden');
+    return;
+  }
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isTouch ? 1.5 : 2));
+  try { const gl = renderer.getContext(); const ext = gl.getExtension('WEBGL_debug_renderer_info'); const rn = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : ''; if (/swiftshader|llvmpipe|software/i.test(rn)) renderer.setPixelRatio(1); } catch (e) {}
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.02;
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x100c08);
+  scene.fog = new THREE.Fog(0x14100b, 20, 58);
+  camera = new THREE.PerspectiveCamera(58, 1, .1, 140);
+  clock = new THREE.Clock();
+
+  // Redup dramatis: ambient ruangan diturunkan jauh, lukisan yang terang.
+  // Hemisphere tipis menjaga siluet karakter/prop terbaca, directional
+  // sejuk sangat rendah memberi rim dari arah jendela selatan. Cahaya
+  // praktis tiap ruangan datang dari lampu gantungnya (buildProps, empat
+  // di antaranya berkedip beda pola), sorot lukisan dari pool spotlight.
+  scene.add(new THREE.HemisphereLight(0xcbb894, 0x1c1208, .4));
+  const rim = new THREE.DirectionalLight(0xa8bdd8, .07);
+  rim.position.set(6, 10, 12); scene.add(rim);
+  for (let i = 0; i < SPOT_POOL_SIZE; i++) {
+    const spot = new THREE.SpotLight(0xfff1dd, 0, 11, .47, .6, 1.85);
+    spot.position.set(0, 3.92, 0);
+    scene.add(spot); scene.add(spot.target);
+    spotPool.push({ light: spot, painting: null, want: null, fade: 0 });
+  }
+  const lobbyLight = new THREE.PointLight(0xffd9a0, 9, 15, 1.85);
+  lobbyLight.position.set(LOBBY_X, 3.3, 0);
+  scene.add(lobbyLight);
+  if (innerWidth / innerHeight < .75) { camDist = 6.6; camPitch = .34; }
+
+  try { await Promise.race([document.fonts.load('64px "Permanent Marker"'), new Promise(r => setTimeout(r, 900))]); } catch (e) {}
+  buildRooms();
+  buildPaintings();
+  buildSpotlightFixtures();
+  buildProps();
+  bindControls();
+  resize();
+  addEventListener('resize', resize);
+  updateRoomLabel();
+
+  const room0 = paintings.filter(p => p.room === 0);
+  setProgress(0, room0.length, 'Memuat lukisan ruang pertama…');
+  let done = 0;
+  const tick = () => setProgress(++done, room0.length);
+  room0.forEach(p => queueTexture(p, true, tick));
+  paintings.filter(p => p.room !== 0).forEach(p => queueTexture(p, false));
+  // Jangan pernah mengurung pengunjung di loading screen.
+  setTimeout(() => { if ($('enterBtn').disabled) setProgress(loadTotal, loadTotal); }, 12000);
+
+  if (params.has('room')) teleportToRoom(Math.min(4, Math.max(-1, Number(params.get('room')) || 0)));
+  if (params.has('enter')) enterGallery();
+  if (params.has('catalog')) { buildCatalog(); $('catalog').classList.remove('hidden'); }
+  if (params.has('detail')) openDetail(byId.get(params.get('detail')) ?? 0);
+  if (params.has('focus')) { const p = paintings[byId.get(params.get('focus')) ?? 0]; focusPainting(p); }
+  renderer.setAnimationLoop(loop);
+}
+
+function box(w, h, d, mat, x, y, z, parent = scene) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+function buildRooms() {
+  const totalW = BUILD_MAX_X - BUILD_MIN_X;
+  const cx = (BUILD_MIN_X + BUILD_MAX_X) / 2;
+  const floorTex = woodFloorTexture(); floorTex.repeat.set(34, 5);
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(totalW + 2, ROOM_D + 2),
+    new THREE.MeshStandardMaterial({ map: floorTex, roughness: .78 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.x = cx;
+  scene.add(floor);
+
+  const wallTex = wallTexture(); wallTex.repeat.set(12, 1.4);
+  const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: .96 });
+  const blockTex = blockPaintTexture(); blockTex.repeat.set(16, 1);
+  const blockMat = new THREE.MeshStandardMaterial({ map: blockTex, roughness: .94 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x3a2a18, roughness: .9 });
+  const darkWood = new THREE.MeshStandardMaterial({ color: 0x241708, roughness: .92 });
+  const brass = new THREE.MeshStandardMaterial({ color: 0x8a6a34, roughness: .6, metalness: .2 });
+
+  // Plafon hangat + balok: gedung terasa utuh, bukan ruangan melayang.
+  const ceilTex = woodFloorTexture(); ceilTex.repeat.set(30, 4);
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(totalW + 2, ROOM_D + 2),
+    new THREE.MeshStandardMaterial({ map: ceilTex, color: 0x6e5a42, roughness: .97 }));
+  ceiling.rotation.x = Math.PI / 2;
+  ceiling.position.set(cx, WALL_H, 0);
+  scene.add(ceiling);
+
+  // Dinding utara & selatan sepanjang gedung
+  [-ROOM_D / 2 - .15, ROOM_D / 2 + .15].forEach(z => {
+    box(totalW + .6, WALL_H, .3, wallMat, cx, WALL_H / 2, z);
+    box(totalW + .6, .78, .36, blockMat, cx, .39, z);
+    box(totalW + .6, .14, .4, darkWood, cx, .85, z);
+    box(totalW + .6, .22, .42, darkWood, cx, WALL_H - .1, z);
+    box(totalW + .6, .18, .38, darkWood, cx, .09, z); // skirting
+  });
+  // Ujung barat (lobby) & timur (Ruang 5)
+  [BUILD_MIN_X - .15, BUILD_MAX_X + .15].forEach(x => {
+    box(.3, WALL_H, ROOM_D + .6, wallMat, x, WALL_H / 2, 0);
+    box(.36, .78, ROOM_D + .6, blockMat, x, .39, 0);
+    box(.38, .18, ROOM_D + .6, darkWood, x, .09, 0);
+  });
+
+  // Partisi lobby->R1 dan antar ruangan, pintu lebar 2,8 m di tengah.
+  const DOOR_HALF = 1.4, DOOR_H = 2.95;
+  PARTITIONS.forEach((x, pi) => {
+    const seg = ROOM_D / 2 - DOOR_HALF;
+    [-1, 1].forEach(side => {
+      const z = side * (DOOR_HALF + seg / 2);
+      box(.28, WALL_H, seg, wallMat, x, WALL_H / 2, z);
+      box(.34, .78, seg, blockMat, x, .39, z);
+      box(.36, .18, seg, darkWood, x, .09, z);
+    });
+    box(.34, WALL_H - DOOR_H, DOOR_HALF * 2, wallMat, x, (WALL_H + DOOR_H) / 2, 0);
+    box(.46, .2, DOOR_HALF * 2 + .3, darkWood, x, DOOR_H + .02, 0);
+    [-DOOR_HALF, DOOR_HALF].forEach(z => box(.46, DOOR_H, .2, darkWood, x, DOOR_H / 2, z));
+    // Ambang kuningan di lantai pintu
+    box(.7, .035, DOOR_HALF * 2, brass, x, .018, 0);
+    // Judul ruang dicat tangan di atas pintu, dua sisi (permintaan terbaru
+    // Mondo, menggantikan larangan papan nama sebelumnya).
+    const titleColors = ['#14100b', '#1d4e9e', '#c1271b'];
+    const eastTitle = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.26),
+      new THREE.MeshBasicMaterial({ map: paintedTitleTexture(ROOM_TITLES[pi], `RUANG ${pi + 1} · ${rooms[pi].name}`, titleColors[pi % 3]), transparent: true, depthWrite: false, color: 0xb3a78f }));
+    eastTitle.position.set(x - .19, 3.68, 0);
+    eastTitle.rotation.y = -Math.PI / 2;
+    eastTitle.rotation.z = .012;
+    scene.add(eastTitle);
+    const westName = pi === 0 ? LOBBY_TITLE : ROOM_TITLES[pi - 1];
+    const westSub = pi === 0 ? 'LOBBY · Ruang Sambutan' : `RUANG ${pi} · ${rooms[pi - 1].name}`;
+    const westTitle = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.26),
+      new THREE.MeshBasicMaterial({ map: paintedTitleTexture(westName, westSub, titleColors[(pi + 1) % 3]), transparent: true, depthWrite: false, color: 0xb3a78f }));
+    westTitle.position.set(x + .19, 3.68, 0);
+    westTitle.rotation.y = Math.PI / 2;
+    westTitle.rotation.z = -.014;
+    scene.add(westTitle);
+  });
+
+  // Runner karpet pengarah menyusuri gedung lewat semua pintu.
+  const runner = new THREE.Mesh(new THREE.PlaneGeometry(totalW - 2, 2.5),
+    new THREE.MeshStandardMaterial({ color: 0x45120e, roughness: .98 }));
+  runner.rotation.x = -Math.PI / 2;
+  runner.position.set(cx, .008, 0);
+  scene.add(runner);
+  const runnerTex = carpetTexture('#6e1f1a', '#2a0f0c'); runnerTex.repeat.set(30, 1);
+  const runnerEdge = new THREE.Mesh(new THREE.PlaneGeometry(totalW - 2, 2.14),
+    new THREE.MeshStandardMaterial({ map: runnerTex, roughness: .98 }));
+  runnerEdge.rotation.x = -Math.PI / 2;
+  runnerEdge.position.set(cx, .011, 0);
+  scene.add(runnerEdge);
+
+  // Identitas tiap ruangan: karpet aksen, balok, panel cahaya jendela tinggi.
+  // Tidak ada papan nama judul ruangan di dinding/pintu.
+  const rugColors = ['#5d1a16', '#671f19', '#571914', '#6e241c', '#521511'];
+  const rugInnerColors = ['#6e241c', '#75291f', '#671f19', '#7a2d22', '#5d1a16'];
+  rooms.forEach((room, i) => {
+    const rcx = roomCenterX(i);
+    for (let b = -1; b <= 1; b++) box(.28, .3, ROOM_D, darkWood, rcx + b * 6, WALL_H - .15, 0);
+    const rugTex = carpetTexture(rugColors[i], '#200b09'); rugTex.repeat.set(3, 2);
+    const rug = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 6.2),
+      new THREE.MeshStandardMaterial({ map: rugTex, roughness: .98 }));
+    rug.rotation.x = -Math.PI / 2; rug.position.set(rcx, .014, 0); scene.add(rug);
+    const rugInnerTex = carpetTexture(rugInnerColors[i], '#2a0f0c'); rugInnerTex.repeat.set(3, 2);
+    const rugInner = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 5.3),
+      new THREE.MeshStandardMaterial({ map: rugInnerTex, roughness: .98 }));
+    rugInner.rotation.x = -Math.PI / 2; rugInner.position.set(rcx, .017, 0); scene.add(rugInner);
+    // Tanpa plaque/poster judul ruangan; nama ruangan hanya di HUD/minimap/katalog.
+    // Jendela cahaya hangat tinggi di dinding selatan
+    [-5.5, 5.5].forEach(off => {
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(2.2, .72),
+        new THREE.MeshBasicMaterial({ color: 0x7d683f }));
+      win.position.set(rcx + off, 3.82, ROOM_D / 2 - .03);
+      win.rotation.y = Math.PI;
+      scene.add(win);
+      box(2.36, .09, .08, darkWood, rcx + off, 4.2, ROOM_D / 2 - .05);
+      box(2.36, .09, .08, darkWood, rcx + off, 3.44, ROOM_D / 2 - .05);
+      box(.07, .8, .08, darkWood, rcx + off, 3.82, ROOM_D / 2 - .05);
+    });
+  });
+
+  // Coretan oil stick di zona aman: strip atas dinding (di atas bingkai,
+  // area sekitar frame tetap polos), sisi partisi, dan dinding ujung.
+  let scribbleIdx = 0;
+  const decal = (w, hh, x, y, z, rotY) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hh),
+      new THREE.MeshBasicMaterial({ map: getScribble(scribbleIdx++), transparent: true, depthWrite: false, opacity: .9, color: 0x9c9180 }));
+    m.position.set(x, y, z);
+    m.rotation.y = rotY;
+    m.rotation.z = (scribbleIdx % 3 - 1) * .018;
+    scene.add(m);
+  };
+  rooms.forEach((_, i) => {
+    const rcx = roomCenterX(i);
+    // Strip atas penuh coretan (di atas bingkai; sekitar frame tetap polos)
+    decal(4.6, .9, rcx - 6.1, 3.86, -ROOM_D / 2 + .04, 0);
+    decal(4.6, .9, rcx - .4, 3.8, -ROOM_D / 2 + .045, 0);
+    decal(4.6, .9, rcx + 5.6, 3.88, -ROOM_D / 2 + .04, 0);
+    decal(4.6, .9, rcx - 5.4, 3.84, ROOM_D / 2 - .04, Math.PI);
+    decal(4.6, .9, rcx + .8, 3.9, ROOM_D / 2 - .045, Math.PI);
+    decal(4.6, .9, rcx + 6.3, 3.8, ROOM_D / 2 - .04, Math.PI);
+    // Coretan rendah di pita blok cat, jauh di bawah papan label
+    decal(3.4, .62, rcx - 4.4, .42, -ROOM_D / 2 + .05, 0);
+    decal(3.4, .62, rcx + 4.8, .42, ROOM_D / 2 - .05, Math.PI);
+  });
+  PARTITIONS.forEach((x) => {
+    [-4.15, 4.15].forEach(z => {
+      decal(3.5, 1.75, x - .17, 2.55, z, -Math.PI / 2);
+      decal(3.5, 1.75, x + .17, 2.55, z, Math.PI / 2);
+      decal(2.6, .8, x - .17, 1.05, z * .92, -Math.PI / 2);
+      decal(2.6, .8, x + .17, 1.05, z * .92, Math.PI / 2);
+    });
+  });
+  decal(5.2, 1.0, LOBBY_X - 1.6, 3.9, -ROOM_D / 2 + .04, 0);
+  decal(4.4, .86, LOBBY_X + 2.9, 3.82, -ROOM_D / 2 + .045, 0);
+  decal(5.2, 1.0, LOBBY_X + 1.4, 3.88, ROOM_D / 2 - .04, Math.PI);
+  decal(4.4, .86, LOBBY_X - 3.1, 3.8, ROOM_D / 2 - .045, Math.PI);
+  decal(3.2, 1.1, BUILD_MIN_X + .04, 1.35, 0, Math.PI / 2);
+  [-5.15, 5.15].forEach(z => {
+    decal(2.2, 1.3, BUILD_MIN_X + .04, 2.45, z, Math.PI / 2);
+    decal(2.2, 1.3, BUILD_MAX_X - .04, 2.45, z, -Math.PI / 2);
+  });
+
+  buildLobby(wallMat, woodMat, darkWood, brass);
+}
+
+function buildLobby(wallMat, woodMat, darkWood, brass) {
+  // Karpet lobby + balok
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 7.6),
+    new THREE.MeshStandardMaterial({ map: carpetTexture('#5d1a16', '#200b09'), roughness: .98 }));
+  rug.rotation.x = -Math.PI / 2; rug.position.set(LOBBY_X, .015, 0); scene.add(rug);
+  [-3, 0, 3].forEach(off => box(.28, .3, ROOM_D, darkWood, LOBBY_X + off, WALL_H - .15, 0));
+  // Tanda besar di dinding barat
+  const bigSign = signPlane([
+    { text: 'C[art]i Gallery', size: 118 },
+    { text: 'Lobby · Ketuk Dulu, Nanti Juga Lupa', size: 54, color: '#1d4e9e' },
+  ], 7.6, 1.9, { w: 1400, h: 360 });
+  bigSign.position.set(BUILD_MIN_X + .03, 3.15, 0);
+  bigSign.rotation.y = Math.PI / 2;
+  scene.add(bigSign);
+  // Denah gedung di dinding utara lobby
+  const plan = signPlane([
+    { text: 'DENAH GEDUNG', size: 66, color: '#c1271b' },
+    { text: 'LOBBY → R1 → R2 → R3 → R4 → R5', size: 72 },
+    { text: 'jalan kaki lewat pintu tengah tiap ruangan', size: 44, color: '#3d362b' },
+  ], 5.3, 1.65, { w: 1300, h: 400 });
+  plan.position.set(LOBBY_X, 2.6, -ROOM_D / 2 + .03);
+  scene.add(plan);
+  // Papan sambutan + aturan santai di dinding selatan
+  const welcome = signPlane([
+    { text: 'Ketuk dulu, bre.', size: 76 },
+    { text: 'Coretan di mana-mana, lukisan jangan disentuh,', size: 46, color: '#3d362b' },
+    { text: 'tap lukisan buat dekat, tombol Wave buat melambai.', size: 46, color: '#3d362b' },
+  ], 5.3, 1.65, { w: 1300, h: 400 });
+  welcome.position.set(LOBBY_X, 2.6, ROOM_D / 2 - .03);
+  welcome.rotation.y = Math.PI;
+  scene.add(welcome);
+  // Jendela hangat lobby utara/selatan
+  [-1, 1].forEach(side => {
+    [-3.95, 3.95].forEach(off => {
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.5),
+        new THREE.MeshBasicMaterial({ color: 0x7d683f }));
+      win.position.set(LOBBY_X + off, 2.6, side * (ROOM_D / 2 - .03));
+      if (side > 0) win.rotation.y = Math.PI;
+      scene.add(win);
+      box(1.5, .09, .08, darkWood, LOBBY_X + off, 3.38, side * (ROOM_D / 2 - .05));
+      box(1.5, .09, .08, darkWood, LOBBY_X + off, 1.82, side * (ROOM_D / 2 - .05));
+      box(.07, 1.6, .08, darkWood, LOBBY_X + off, 2.6, side * (ROOM_D / 2 - .05));
+    });
+  });
+}
+
+function buildPaintings() {
+  const weave = weaveTexture();
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x5b3418, roughness: .72 });
+  const frameInnerMat = new THREE.MeshStandardMaterial({ color: 0xc79a4b, roughness: .55, metalness: .25 });
+  // Edge canvas: putih krem seperti sisi stretched canvas.
+  const edgeMat = new THREE.MeshStandardMaterial({ color: 0xe4d6ba, roughness: .97, bumpMap: weave, bumpScale: .6 });
+  paintings.forEach((p) => {
+    const group = new THREE.Group();
+    group.position.set(p.x, p.y, p.z);
+    group.rotation.y = p.rotY;
+    // Frame kayu + lis emas tipis (ikut bisa diklik sebagai lukisan)
+    [box(p.w + .15, p.h + .15, .055, frameMat, 0, 0, -.03, group),
+     box(p.w + .06, p.h + .06, .06, frameInnerMat, 0, 0, -.012, group)]
+      .forEach(m => { m.userData.painting = p; paintingMeshes.push(m); });
+    // Canvas punya ketebalan: box, bukan plane datar.
+    const weaveClone = weave.clone();
+    weaveClone.needsUpdate = true;
+    weaveClone.repeat.set(Math.max(12, p.w * 18), Math.max(12, p.h * 18));
+    // Matte canvas: anyaman terasa lewat bump + roughnessMap, tanpa sheen
+    // yang memutihkan warna. Emissive tipis dari tekstur lukisan sendiri
+    // (dipasang saat tekstur termuat) menjaga warna setia di ruangan redup
+    // tanpa perlu spotlight keras yang meng-overexpose bagian tengah.
+    const frontMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(p.color), roughness: .94, metalness: 0,
+      bumpMap: weaveClone, bumpScale: .8, roughnessMap: weaveClone,
+      emissive: new THREE.Color(p.color), emissiveIntensity: .3,
+    });
+    const canvasMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(p.w, p.h, .11),
+      [edgeMat, edgeMat, edgeMat, edgeMat, frontMat, edgeMat]);
+    canvasMesh.position.z = .045;
+    canvasMesh.userData.painting = p;
+    group.add(canvasMesh);
+    p.mesh = canvasMesh; p.frontMat = frontMat;
+    paintingMeshes.push(canvasMesh);
+    // Papan label di bawah lukisan: bervariasi bengkok/retak/sobek/miring, kumuh.
+    const lseed = [...p.id].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7);
+    const lrnd = seededRandom(lseed * 613 + 29);
+    const variant = lseed % 4;
+    const labelGroup = new THREE.Group();
+    const lw = .78 + lrnd() * .22, lh = .2 + lrnd() * .07;
+    const boardCols = [0x6e4a26, 0x59401f, 0x7a5830, 0x4c3517];
+    const boardMat = new THREE.MeshStandardMaterial({ color: boardCols[variant], roughness: .96 });
+    if (variant === 1) { // papan retak: dua potong tak sejajar
+      const left = box(lw * .56, lh, .035, boardMat, -lw * .22, .012, 0, labelGroup);
+      left.rotation.z = .035;
+      const right = box(lw * .46, lh * .94, .035, boardMat, lw * .27, -.02, -.012, labelGroup);
+      right.rotation.z = -.06; right.rotation.y = -.09;
+    } else if (variant === 2) { // sudut patah/sobek: bentuk tak beraturan
+      const shape = new THREE.Shape();
+      shape.moveTo(-lw / 2, -lh / 2); shape.lineTo(lw / 2, -lh / 2);
+      shape.lineTo(lw / 2, lh * .08); shape.lineTo(lw * .3, lh / 2);
+      shape.lineTo(-lw * .18, lh * .42); shape.lineTo(-lw / 2, lh / 2);
+      shape.closePath();
+      const board = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: .032, bevelEnabled: false }), boardMat);
+      board.position.z = -.016;
+      labelGroup.add(board);
+    } else {
+      box(lw, lh, .035, boardMat, 0, 0, 0, labelGroup);
+    }
+    let labelGeo;
+    if (variant === 0) { // bengkok: permukaan melengkung
+      labelGeo = new THREE.PlaneGeometry(lw * .96, lh * .92, 10, 2);
+      const pos = labelGeo.attributes.position;
+      for (let vi = 0; vi < pos.count; vi++) {
+        const vx = pos.getX(vi);
+        pos.setZ(vi, Math.sin((vx / lw + .5) * Math.PI) * .045 - Math.abs(vx) * .012);
+      }
+      labelGeo.computeVertexNormals();
+    } else {
+      labelGeo = new THREE.PlaneGeometry(lw * .96, lh * .92);
+    }
+    const labelTex = labelTexture(p);
+    const label = new THREE.Mesh(labelGeo,
+      new THREE.MeshStandardMaterial({ map: labelTex, roughness: .96,
+        emissive: 0xffffff, emissiveMap: labelTex, emissiveIntensity: .16 }));
+    label.position.z = .021;
+    labelGroup.add(label);
+    labelGroup.position.set((lrnd() - .5) * .34, -p.h / 2 - .26 - lrnd() * .07, .055);
+    labelGroup.rotation.z = (lrnd() - .5) * (variant === 3 ? .21 : .1);
+    labelGroup.rotation.x = (lrnd() - .5) * .14;
+    labelGroup.rotation.y = (lrnd() - .5) * .12;
+    // Area klik papan diperbesar tak terlihat: papan kecil tetap gampang
+    // ditap di HP, dan terdeteksi sebagai target sendiri (bukan lukisan).
+    const labelHit = new THREE.Mesh(
+      new THREE.PlaneGeometry(lw + .34, lh + .42),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
+    labelHit.position.z = .045;
+    labelGroup.add(labelHit);
+    labelGroup.traverse(m => {
+      if (m.isMesh) { m.userData.painting = p; m.userData.isLabel = true; labelMeshes.push(m); }
+    });
+    group.add(labelGroup);
+    scene.add(group);
+  });
+}
+
+function prioritizeTextures(roomIndex) {
+  textureQueue.forEach(job => { job.priority = job.p.room === roomIndex; });
+  if (typeof pumpTextures === 'function' && renderer) pumpTextures();
+}
+function queueTexture(p, priority, onDone) {
+  textureQueue.push({ p, priority, onDone });
+  pumpTextures();
+}
+function pumpTextures() {
+  textureQueue.sort((a, b) =>
+    (b.priority - a.priority) ||
+    (Math.abs(a.p.x - player.position.x) - Math.abs(b.p.x - player.position.x)));
+  while (texturesLoading < 4 && textureQueue.length) {
+    const job = textureQueue.shift();
+    if (job.p.textureLoaded) { job.onDone?.(); continue; }
+    texturesLoading++;
+    new THREE.TextureLoader().load(job.p.wall, (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      job.p.frontMat.map = tex;
+      job.p.frontMat.color.set(0xffffff);
+      job.p.frontMat.emissive.set(0xffffff);
+      job.p.frontMat.emissiveMap = tex;
+      job.p.frontMat.emissiveIntensity = .24;
+      job.p.frontMat.needsUpdate = true;
+      job.p.textureLoaded = true;
+      texturesLoading--; job.onDone?.(); pumpTextures();
+    }, undefined, () => { texturesLoading--; job.onDone?.(); pumpTextures(); });
+  }
+}
+
+function buildProps() {
+  const wood = new THREE.MeshStandardMaterial({ color: 0x7a4a22, roughness: .8 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x4a2a12, roughness: .85 });
+  const glow = glowTexture();
+  const shadeColors = [0x2a2118, 0xc1271b, 0x1d4e9e, 0x2a2118, 0x8a6a1c];
+  const areas = [{ cx: LOBBY_X, shade: 0xc1271b, lamps: [-2.8, 2.8], room: -1 },
+    ...rooms.map((_, i) => ({ cx: roomCenterX(i), shade: shadeColors[i], lamps: [-5.5, 0, 5.5], room: i }))];
+  // Empat lampu tengah ruangan berkedip beda pola dalam siklus 15 detik,
+  // fase digeser supaya bergantian, tidak serentak. Lobby + Ruang 4 stabil.
+  const flickerPlan = { 0: ['slow', 0], 1: ['double', 3.75], 2: ['waver', 7.5], 4: ['irregular', 11.25] };
+  areas.forEach(({ cx, shade, lamps, room }) => {
+    lamps.forEach((off, li) => {
+      const x = cx + off;
+      const lz = li % 2 === 0 ? -2.4 : 2.4;
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .85, 6), dark);
+      cord.position.set(x, WALL_H - .42, lz); scene.add(cord);
+      const shadeMesh = new THREE.Mesh(new THREE.ConeGeometry(.34, .32, 20, 1, true),
+        new THREE.MeshStandardMaterial({ color: shade, roughness: .5, metalness: .35, side: THREE.DoubleSide }));
+      shadeMesh.position.set(x, WALL_H - .95, lz);
+      shadeMesh.rotation.z = ((Math.round(cx) + li * 3) % 5 - 2) * .035;
+      scene.add(shadeMesh);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(.11, 14, 10),
+        new THREE.MeshBasicMaterial({ color: 0xffe6b0 }));
+      bulb.position.set(x, WALL_H - 1.12, lz); scene.add(bulb);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .34 }));
+      sprite.scale.setScalar(1.45);
+      sprite.position.copy(bulb.position);
+      scene.add(sprite);
+      // Lampu tengah tiap ruangan adalah sumber cahaya praktis ruangan itu:
+      // pool hangat redup di lantai/jalur jalan, karakter tetap terbaca.
+      if (room >= 0 && off === 0) {
+        const practical = new THREE.PointLight(0xffd9a0, 7, 14, 1.85);
+        practical.position.copy(bulb.position);
+        scene.add(practical);
+        const plan = flickerPlan[room];
+        if (plan) flickerLamps.push({ light: practical, bulb: bulb.material,
+          sprite: sprite.material, base: 7, pattern: plan[0], phase: plan[1] });
+      }
+    });
+  });
+
+  const bookColors = [0xa63d2a, 0x2c5d6e, 0xc79a2e, 0x5d7a4d, 0x7a4d8f, 0xd96c3d];
+  function bookStack(x, y, z, n = 3) {
+    for (let i = 0; i < n; i++) {
+      const b = box(.42 - i * .04, .07, .3,
+        new THREE.MeshStandardMaterial({ color: bookColors[(i + Math.round(x)) % bookColors.length], roughness: .85 }),
+        x, y + .04 + i * .075, z);
+      b.rotation.y = (i - 1) * .16;
+    }
+  }
+  function sideTable(x, z, withBooks = true) {
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(.46, .46, .07, 18), wood);
+    top.position.set(x, .68, z); scene.add(top);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(.05, .07, .68, 10), dark);
+    leg.position.set(x, .34, z); scene.add(leg);
+    if (withBooks) bookStack(x, .72, z, 3);
+    propColliders.push({ x, z, r: .52 });
+  }
+  function plant(x, z, s = 1) {
+    // Tanaman visual memakai potted_plant online dari Pandhu; di sini collider saja.
+    propColliders.push({ x, z, r: .55 * s });
+  }
+  function bench(cx, z) {
+    // Bangku visual memakai angkot_bench_long online dari Pandhu; collider saja.
+    propBoxes.push({ x: cx, z, hw: 1.42, hd: .5 });
+  }
+
+  // Prop berantakan vibe baru: kaleng cat tumpah, sketsa sobek di lantai,
+  // kanvas terbalik bersandar partisi. Semua di luar zona ±2,4 m depan
+  // lukisan dan tidak menghalangi runner/pintu.
+  const paintCols = [0xc1271b, 0x1d4e9e, 0xf5d76e, 0x14100b];
+  function spill(x, z, color, r) {
+    const s = new THREE.Mesh(new THREE.CircleGeometry(r, 18),
+      new THREE.MeshStandardMaterial({ color, roughness: .35 }));
+    s.rotation.x = -Math.PI / 2;
+    s.rotation.z = x * 1.7;
+    s.scale.set(1, .62, 1);
+    s.position.set(x, .021, z);
+    scene.add(s);
+  }
+  function paintCan(x, z, color, tipped) {
+    const grp = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, .3, 16),
+      new THREE.MeshStandardMaterial({ color: 0xd8d2c2, roughness: .5, metalness: .35 }));
+    body.position.y = .15;
+    const paint = new THREE.Mesh(new THREE.CylinderGeometry(.145, .145, .1, 16),
+      new THREE.MeshStandardMaterial({ color, roughness: .45 }));
+    paint.position.y = .1;
+    const top = new THREE.Mesh(new THREE.CircleGeometry(.125, 16),
+      new THREE.MeshStandardMaterial({ color, roughness: .25 }));
+    top.rotation.x = -Math.PI / 2;
+    top.position.y = .302;
+    grp.add(body, paint, top);
+    if (tipped) {
+      grp.rotation.z = Math.PI / 2 - .12;
+      grp.rotation.y = x * .8;
+      grp.position.set(x, .15, z);
+      spill(x + .34, z + .1, color, .34);
+      spill(x + .58, z - .06, color, .18);
+    } else {
+      grp.position.set(x, 0, z);
+      spill(x + .2, z + .16, color, .13);
+    }
+    scene.add(grp);
+    propColliders.push({ x, z, r: .3 });
+  }
+  function tornSketch(x, z, rot, seed) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(.85, .58),
+      new THREE.MeshStandardMaterial({ map: getScribble(seed), transparent: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -1 }));
+    m.rotation.x = -Math.PI / 2;
+    m.rotation.z = rot;
+    m.position.set(x, .023, z);
+    scene.add(m);
+    const backing = new THREE.Mesh(new THREE.PlaneGeometry(.88, .6),
+      new THREE.MeshStandardMaterial({ color: 0xe9e0cb, roughness: .97 }));
+    backing.rotation.x = -Math.PI / 2;
+    backing.rotation.z = rot;
+    backing.position.set(x, .019, z);
+    scene.add(backing);
+  }
+  function leaningCanvas(x, z, rotY, seed) {
+    const grp = new THREE.Group();
+    const frame = box(1.12, 1.42, .06, dark, 0, .71, 0, grp);
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.3),
+      new THREE.MeshStandardMaterial({ map: getScribble(seed + 3), transparent: true, roughness: .95 }));
+    front.position.set(0, .71, .04);
+    grp.add(front);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.3),
+      new THREE.MeshStandardMaterial({ color: 0x8a7350, roughness: .97 }));
+    back.position.set(0, .71, -.04);
+    back.rotation.y = Math.PI;
+    grp.add(back);
+    grp.position.set(x, 0, z);
+    grp.rotation.order = 'YXZ';
+    grp.rotation.y = rotY;
+    grp.rotation.z = .045;
+    grp.rotation.x = -.1;
+    scene.add(grp);
+    // Sudut bawah harus menapak lantai, bukan melayang/tenggelam.
+    grp.updateMatrixWorld(true);
+    const gb = new THREE.Box3().setFromObject(grp);
+    grp.position.y -= gb.min.y;
+    propBoxes.push({ x, z, hw: .42, hd: .72 });
+  }
+
+  rooms.forEach((_, i) => {
+    const cx = roomCenterX(i);
+    // Zona depan lukisan harus clear: tidak ada prop di jalur pandang
+    // ±2,4 m dari dinding lukisan. Bangku jadi kursi pandang di tengah
+    // ruangan (z ±2,55, ±3,8 m dari lukisan) menghadap dinding seberang,
+    // kursi kayu di sisi berlawanan, meja samping di samping bangku.
+    const benchZ = i % 2 === 0 ? 2.55 : -2.55;
+    bench(cx, benchZ);
+    plant(cx - 8.1, -5.3); plant(cx + 8.1, 5.3);
+    sideTable(cx + 1.95, benchZ);
+    paintCan(cx + 2.62, benchZ + (benchZ > 0 ? .92 : -.92), paintCols[i % 4], i % 2 === 0);
+    paintCan(cx - 2.5, benchZ, paintCols[(i + 1) % 4], false);
+    tornSketch(cx - 3.7, -benchZ * .95, i * .9 + .4, 3100 + i * 211);
+    tornSketch(cx + 4.5, benchZ * 1.28, i * 1.3 + 2.1, 3900 + i * 173);
+    leaningCanvas(cx + (i % 2 ? -8.85 : 8.85), i % 2 ? 4.65 : -4.65, i % 2 ? Math.PI / 2 : -Math.PI / 2, 4700 + i * 149);
+    // Prop identitas per ruangan
+    if (i === 0) { // easel asli dari OpenSource3DAssets (loadOs3aProps)
+      propColliders.push({ x: cx + 6.6, z: -4.35, r: .62 });
+    } else if (i === 1) { // pedestal buat AvatarBust_01 dicoret ulang
+      const px = cx - 6.6, pz = 4.4;
+      box(.72, 1.05, .72, wood, px, .52, pz);
+      propBoxes.push({ x: px, z: pz, hw: .52, hd: .52 });
+    } else if (i === 2) { // meja baca + rak katalog
+      const tx = cx - 7.55, tz = -4.5; // di luar bentang lukisan utara R3
+      box(1.9, .09, .85, wood, tx, .76, tz);
+      [-.8, .8].forEach(off => box(.09, .76, .72, dark, tx + off, .38, tz));
+      bookStack(tx - .45, .81, tz, 4); bookStack(tx + .45, .81, tz, 2);
+      propBoxes.push({ x: tx, z: tz, hw: 1.05, hd: .55 });
+      const sx = cx + 8.55, sz = -2.6;
+      box(.42, 1.7, 1.7, dark, sx, .85, sz);
+      for (let sh = 0; sh < 3; sh++) for (let b = 0; b < 5; b++) {
+        box(.3, .42, .16, new THREE.MeshStandardMaterial({ color: bookColors[(sh * 5 + b) % 6], roughness: .85 }),
+          sx - .1, .38 + sh * .52, sz - .58 + b * .29);
+      }
+      propBoxes.push({ x: sx, z: sz, hw: .38, hd: .98 });
+    } else if (i === 3) { // meja cat: kaleng warna + kuas
+      const tx = cx + 6.4, tz = 4.5;
+      box(1.7, .09, .8, wood, tx, .76, tz);
+      [-.72, .72].forEach(off => box(.09, .76, .68, dark, tx + off, .38, tz));
+      ROOM_ACCENTS.forEach((c, ci) => {
+        const can = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, .24, 14),
+          new THREE.MeshStandardMaterial({ color: c, roughness: .55 }));
+        can.position.set(tx - .55 + ci * .28, .93, tz); scene.add(can);
+      });
+      propBoxes.push({ x: tx, z: tz, hw: .95, hd: .52 });
+    } else { // meja sketsa + kertas
+      const tx = cx - 6.4, tz = 4.5;
+      box(1.8, .09, .85, wood, tx, .76, tz);
+      [-.78, .78].forEach(off => box(.09, .76, .72, dark, tx + off, .38, tz));
+      [-.4, .05, .48].forEach((off, pi) => {
+        const paper = box(.52, .015, .68,
+          new THREE.MeshStandardMaterial({ color: pi === 1 ? 0xe8d9e8 : 0xf4ecd8, roughness: .95 }),
+          tx + off, .82 + pi * .008, tz);
+        paper.rotation.y = (pi - 1) * .22;
+      });
+      propBoxes.push({ x: tx, z: tz, hw: 1.0, hd: .55 });
+    }
+  });
+
+  // Lobby: meja sambutan + buku tamu, bangku, tanaman
+  const counter = new THREE.Group();
+  counter.position.set(LOBBY_X - 2.7, 0, 4.7);
+  box(3.1, 1.02, .85, wood, 0, .51, 0, counter);
+  box(3.35, .1, 1.0, dark, 0, 1.07, 0, counter);
+  box(2.7, .5, .06, new THREE.MeshStandardMaterial({ color: 0x8a5a30, roughness: .85 }), 0, .55, -.46, counter);
+  scene.add(counter);
+  propBoxes.push({ x: LOBBY_X - 2.7, z: 4.7, hw: 1.75, hd: .65 });
+  bookStack(LOBBY_X - 3.6, 1.12, 4.7, 2);
+  const guest = box(.62, .05, .44, new THREE.MeshStandardMaterial({ color: 0xf4ecd8, roughness: .95 }),
+    LOBBY_X - 1.9, 1.128, 4.65);
+  guest.rotation.y = -.18;
+  bench(LOBBY_X + .4, -3.4);
+  plant(BUILD_MIN_X + 1.1, -5.3, 1.15); plant(BUILD_MIN_X + .95, 5.75, 1.15);
+  plant(PARTITIONS[0] - 1.0, -5.3);
+  sideTable(LOBBY_X - 3.9, -2.25);
+  paintCan(LOBBY_X - 4.6, 3.4, 0xc1271b, true);
+  paintCan(LOBBY_X + 3.9, -4.7, 0x1d4e9e, false);
+  tornSketch(LOBBY_X + 1.8, -3.2, .7, 6100);
+  tornSketch(LOBBY_X - 3.4, -4.4, 2.4, 6400);
+  leaningCanvas(LOBBY_X + 3.9, ROOM_D / 2 - .42, Math.PI, 6700);
+
+  loadOnlineProps();
+  loadHeavyCovatom();
+  loadOs3aProps();
+}
+
+// Prop ruangan dari dua source online yang diberikan Mondo:
+// 1) Pandhu Wibowo / Asia 3D Assets (https://pandhuwibowo.github.io/),
+//    repo PandhuWibowo/asia-3d-assets, CC BY 4.0, file LOD di assets/pandhu/.
+// 2) Covatom (https://3d.covatom.com/), repo chalidade/character-3d,
+//    free use termasuk komersial asal kredit "Aset 3D oleh chalidade,
+//    https://github.com/chalidade/character-3d" (lisensi ikut di
+//    assets/covatom/LICENSE.md). Asset Covatom menggantikan kursi plastik,
+//    bangku angkot, dan tanaman pot Pandhu karena lebih cocok galeri kayu.
+async function loadOnlineProps() {
+  try {
+    const GLTFLoader = THREE.GLTFLoader;
+    const loader = new GLTFLoader();
+    const load = (name) => loader.loadAsync(`assets/pandhu/${name}`).then(g => g.scene).catch(() => null);
+    const loadCov = (name) => loader.loadAsync(`assets/covatom/${name}`).then(g => g.scene).catch(() => null);
+    const [stool, tea, coffee, meetingTable, desk, cabinet, scroll, paper, kendang, grass,
+      chair, bench, plant, sirih, sangkar, pajang] = await Promise.all([
+      load('plastic_stool_lod1.glb'),
+      load('iced_tea_glass_lod1.glb'), load('coffee_sachets_lod1.glb'),
+      load('meeting_table_lod1.glb'), load('office_desk_lod1.glb'),
+      load('filing_cabinet_lod1.glb'),
+      load('paper_scroll_rod_lod2.glb'), load('paper_sheet_lod2.glb'),
+      load('kendang_lod2.glb'), load('grass_clump_lod1.glb'),
+      loadCov('kursi-kayu.glb'), loadCov('bangku-kayu.glb'),
+      loadCov('lidah-mertua.glb'), loadCov('sirih-gading.glb'),
+      loadCov('sangkar-burung.glb'), loadCov('perintilan-pajang.glb'),
+    ]);
+    const place = (src, x, y, z, rotY, targetH, tiltZ = 0, tiltX = 0) => {
+      if (!src) return;
+      const obj = src.clone(true);
+      const bb = new THREE.Box3().setFromObject(obj);
+      const size = bb.getSize(new THREE.Vector3());
+      const centre = bb.getCenter(new THREE.Vector3());
+      obj.position.set(-centre.x, -bb.min.y, -centre.z);
+      const wrap = new THREE.Group();
+      wrap.add(obj);
+      wrap.scale.setScalar(targetH / Math.max(size.y, .001));
+      wrap.position.set(x, y, z);
+      wrap.rotation.order = 'YXZ';
+      wrap.rotation.y = rotY;
+      wrap.rotation.z = tiltZ;
+      wrap.rotation.x = tiltX;
+      if (tiltZ || tiltX) { // rebah/miring: tumpu di lantai, pusatkan ulang
+        wrap.updateMatrixWorld(true);
+        const wb = new THREE.Box3().setFromObject(wrap);
+        const wc = wb.getCenter(new THREE.Vector3());
+        wrap.position.x += x - wc.x;
+        wrap.position.z += z - wc.z;
+        wrap.position.y += y - wb.min.y;
+      }
+      scene.add(wrap);
+      if (y === 0) { // bayangan kontak di lantai
+        wrap.updateMatrixWorld(true);
+        const fb = new THREE.Box3().setFromObject(wrap);
+        const fs = fb.getSize(new THREE.Vector3());
+        const disc = new THREE.Mesh(new THREE.CircleGeometry(.5, 24),
+          new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .17, depthWrite: false }));
+        disc.rotation.x = -Math.PI / 2;
+        disc.scale.set(Math.max(fs.x, .3) * 1.12, Math.max(fs.z, .3) * 1.12, 1);
+        disc.position.set(x, .02, z);
+        scene.add(disc);
+      }
+      return wrap;
+    };
+    // Tali gantung dari balok plafon (balok di LOBBY_X-3/0/+3, bawah
+    // balok y=4,1) buat prop gantung, supaya tidak melayang tanpa tumpuan.
+    const hangCord = (x, z, topY) => {
+      const len = 4.1 - topY;
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(.014, .014, len, 6),
+        new THREE.MeshStandardMaterial({ color: 0x2a1c10, roughness: .9 }));
+      cord.position.set(x, topY + len / 2, z);
+      scene.add(cord);
+      const hook = new THREE.Mesh(new THREE.TorusGeometry(.055, .012, 8, 18),
+        new THREE.MeshStandardMaterial({ color: 0x6e5626, roughness: .5, metalness: .5 }));
+      hook.position.set(x, topY + .02, z);
+      scene.add(hook);
+    };
+    // Kursi kayu Covatom: lobby + tiap ruangan satu, menghadap lukisan.
+    // Kursi tegak lobby tanpa tilt: keempat kaki menapak lantai.
+    place(chair, LOBBY_X - .6, 0, -4.7, .4, .9);
+    place(chair, LOBBY_X + 1.1, 0, -4.7, -.3, .9);
+    // Kursi pandang: sisi berlawanan bangku, menghadap lukisan seberang,
+    // jauh dari zona depan lukisan (±3,8 m dari dinding yang dilihat).
+    rooms.forEach((_, i) => {
+      const chairZ = i % 2 === 0 ? -2.55 : 2.55;
+      place(chair, roomCenterX(i) - 2.3, 0, chairZ, chairZ < 0 ? 0 : Math.PI, .9, i % 2 ? .055 : -.045);
+      propColliders.push({ x: roomCenterX(i) - 2.3, z: chairZ, r: .42 });
+    });
+    // Kursi jatuh/terbalik tak beraturan di pojok (depan lukisan tetap clear)
+    place(chair, roomCenterX(1) + 7.9, 0, 5.35, 2.4, .9, 1.48);
+    place(chair, roomCenterX(3) - 8.15, 0, -5.3, -.7, .9, 0, Math.PI - .12);
+    place(chair, LOBBY_X - .1, 0, 5.45, .35, .9, -1.5);
+    propColliders.push({ x: LOBBY_X - .1, z: 5.45, r: .5 });
+    propColliders.push({ x: roomCenterX(1) + 7.9, z: 5.35, r: .5 });
+    propColliders.push({ x: roomCenterX(3) - 8.15, z: -5.3, r: .5 });
+    // Bangku plastik dekat meja identitas
+    place(stool, roomCenterX(2) - 7.55, 0, -3.55, .5, .46);
+    place(stool, roomCenterX(4) - 6.4, 0, 3.5, -.4, .46);
+    place(stool, LOBBY_X - .7, 0, 3.55, .8, .46, 0, Math.PI); // bangku plastik terbalik, bibir dudukan menapak lantai
+    propColliders.push({ x: LOBBY_X - .7, z: 3.55, r: .34 });
+    // Lidah mertua Covatom di titik tanaman yang sama
+    rooms.forEach((_, i) => {
+      place(plant, roomCenterX(i) - 8.1, 0, -5.3, i * .7, 1.05);
+      place(plant, roomCenterX(i) + 8.1, 0, 5.3, i * 1.1, 1.05);
+    });
+    place(plant, BUILD_MIN_X + 1.1, 0, -5.3, .4, 1.2);
+    place(plant, BUILD_MIN_X + .95, 0, 5.75, 2.2, 1.2);
+    place(plant, PARTITIONS[0] - 1.0, 0, -5.3, 1.3, 1.05);
+    // Bangku panjang kayu Covatom sebagai bangku galeri
+    rooms.forEach((_, i) => {
+      const benchZ = i % 2 === 0 ? 2.55 : -2.55;
+      place(bench, roomCenterX(i), 0, benchZ, benchZ > 0 ? Math.PI : 0, .74, i % 2 ? .018 : -.015);
+    });
+    place(bench, LOBBY_X + .4, 0, -3.4, 0, .74);
+    // Meja/mebel online: meja pertemuan lobby, meja kerja + lemari arsip ruangan teks/sketsa
+    place(meetingTable, LOBBY_X + 2.6, 0, 4.55, Math.PI / 2, .74);
+    place(desk, roomCenterX(4) + 6.6, 0, -4.55, Math.PI, .74);
+    place(cabinet, LOBBY_X + 2.2, 0, -6.02, 0, 1.32);
+    // Partisi kaca lobby dihapus: dulu berdiri aneh di jalur pintu
+    // dan terlihat melayang di screenshot Mondo.
+    // Ornamen Indonesia: kendang di lobby, rumput hias dekat tanaman
+    place(kendang, BUILD_MIN_X + .72, 0, 1.85, Math.PI / 2, .56);
+    place(grass, LOBBY_X + 1.2, 0, -5.62, .3, .72);
+    place(grass, roomCenterX(1) - 7.35, 0, -5.25, 1.2, .72);
+    place(grass, roomCenterX(3) + 7.35, 0, 5.25, 2.1, .72);
+    // Covatom: sirih gading + sangkar burung digantung pakai tali dari
+    // balok plafon (x balok: LOBBY_X-3 dan LOBBY_X+3), tidak lagi
+    // melayang di depan jendela/dinding tanpa tumpuan.
+    place(sirih, LOBBY_X - 3, 2.05, -3.4, .5, 1.15);
+    hangCord(LOBBY_X - 3, -3.4, 3.2);
+    place(sirih, LOBBY_X + 3, 2.05, 5.0, 2.0, 1.15);
+    hangCord(LOBBY_X + 3, 5.0, 3.2);
+    place(sangkar, LOBBY_X + 3, 1.72, -5.0, .35, 1.05);
+    hangCord(LOBBY_X + 3, -5.0, 2.77);
+    place(pajang, LOBBY_X + 4.05, 0, -5.25, Math.PI / 2, 1.25);
+    propColliders.push({ x: LOBBY_X + 4.05, z: -5.25, r: .62 });
+    // Kertas/gulungan di meja baca & meja sketsa
+    place(scroll, roomCenterX(2) - 7.9, .83, -4.45, .35, .09);
+    place(paper, roomCenterX(2) - 7.2, .83, -4.55, -.25, .07);
+    place(paper, roomCenterX(4) - 6.55, .83, 4.5, .5, .07);
+    place(scroll, LOBBY_X + 2.6, .745, 4.55, 1.1, .09);
+    // Es teh + sachet kopi di meja sambutan lobby
+    place(tea, LOBBY_X - 3.15, 1.12, 4.45, 0, .2);
+    place(coffee, LOBBY_X - 2.45, 1.12, 4.9, .6, .24);
+  } catch (e) {
+    console.warn('Prop online gagal dimuat, galeri tetap jalan', e);
+  }
+}
+
+// Prop OpenSource3DAssets (Polygonal Mind, CC0) pilihan Mondo:
+// PaintEasel01/02, Palette01 diwarnai ulang, Brush01, AvatarBust_01
+// dicoret/dicat ulang, Spooky_Tower_Lantern_Art, David_Retro, Frame_Old_Vapor.
+// Penempatan berantakan sesuai vibe, depan lukisan tetap clear.
+async function loadOs3aProps() {
+  try {
+    const loader = new THREE.GLTFLoader();
+    const load = (name) => loader.loadAsync(`assets/os3a/${name}.glb`).then(g => g.scene).catch(() => null);
+    const [easel1, easel2, palette, brush, bust, lantern, david, frame] = await Promise.all([
+      load('paint-easel-01'), load('paint-easel-02'), load('palette-01'), load('brush-01'),
+      load('avatar-bust-01'), load('spooky-lantern'), load('david-retro'), load('frame-old-vapor'),
+    ]);
+    const placeMax = (src, x, y, z, rotY, maxDim, tiltZ = 0, tiltX = 0, tint = null) => {
+      if (!src) return null;
+      const obj = src.clone(true);
+      const bb = new THREE.Box3().setFromObject(obj);
+      const size = bb.getSize(new THREE.Vector3());
+      const centre = bb.getCenter(new THREE.Vector3());
+      obj.position.set(-centre.x, -bb.min.y, -centre.z);
+      if (tint) obj.traverse(o => {
+        if (o.isMesh) o.material = new THREE.MeshStandardMaterial({ color: tint, roughness: .92 });
+      });
+      const wrap = new THREE.Group();
+      wrap.add(obj);
+      wrap.scale.setScalar(maxDim / Math.max(size.x, size.y, size.z, .001));
+      wrap.position.set(x, y, z);
+      wrap.rotation.order = 'YXZ';
+      wrap.rotation.y = rotY; wrap.rotation.z = tiltZ; wrap.rotation.x = tiltX;
+      if (tiltZ || tiltX) {
+        wrap.updateMatrixWorld(true);
+        const wb = new THREE.Box3().setFromObject(wrap);
+        const wc = wb.getCenter(new THREE.Vector3());
+        wrap.position.x += x - wc.x;
+        wrap.position.z += z - wc.z;
+        wrap.position.y += y - wb.min.y;
+      }
+      scene.add(wrap);
+      if (y === 0) {
+        wrap.updateMatrixWorld(true);
+        const fb = new THREE.Box3().setFromObject(wrap);
+        const fs = fb.getSize(new THREE.Vector3());
+        const disc = new THREE.Mesh(new THREE.CircleGeometry(.5, 24),
+          new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .17, depthWrite: false }));
+        disc.rotation.x = -Math.PI / 2;
+        disc.scale.set(Math.max(fs.x, .3) * 1.12, Math.max(fs.z, .3) * 1.12, 1);
+        disc.position.set(x, .02, z);
+        scene.add(disc);
+      }
+      return wrap;
+    };
+    // Easel01 di Ruang 1 (ganti easel prosedural), agak miring
+    placeMax(easel1, roomCenterX(0) + 6.6, 0, -4.35, .55, 1.85, .045);
+    // Easel02 di Ruang 4, bersandar miring dekat partisi
+    placeMax(easel2, roomCenterX(3) - 7.85, 0, 4.5, Math.PI - .45, 1.8, -.16, .06);
+    propColliders.push({ x: roomCenterX(3) - 7.85, z: 4.5, r: .6 });
+    // Palette01 diwarnai ulang cokelat kayu, di meja cat Ruang 4
+    placeMax(palette, roomCenterX(3) + 6.15, .815, 4.42, .7, .58, 0, 0, 0x9a6a38);
+    // Brush01 di meja baca Ruang 3 + satu jatuh di lantai Ruang 1
+    placeMax(brush, roomCenterX(2) - 7.35, .825, -4.38, 1.15, .52, .05);
+    placeMax(brush, roomCenterX(0) + 5.65, .02, -3.55, 2.3, .68, 1.35);
+    // AvatarBust_01 dicat ulang bone-white di pedestal Ruang 2 + coretan di depan
+    placeMax(bust, roomCenterX(1) - 6.6, 1.05, 4.4, .5, .92, .05, 0, 0xe8dcc0);
+    const bustScribble = new THREE.Mesh(new THREE.PlaneGeometry(.62, .5),
+      new THREE.MeshStandardMaterial({ map: getScribble(5), transparent: true, roughness: .95, side: THREE.DoubleSide }));
+    bustScribble.position.set(roomCenterX(1) - 6.6, 1.32, 4.02);
+    bustScribble.rotation.set(-.18, .35, .07);
+    scene.add(bustScribble);
+    // Spooky lantern di pojok sunyi Ruang 5, miring
+    placeMax(lantern, roomCenterX(4) + 8.1, 0, -5.2, .45, 1.2, -.07);
+    propColliders.push({ x: roomCenterX(4) + 8.1, z: -5.2, r: .45 });
+    // David_Retro di lobby (kantin sudah dihapus, lobby ada ruang)
+    placeMax(david, BUILD_MIN_X + 1.65, 0, -4.55, Math.PI / 2 + .3, 2.0);
+    propColliders.push({ x: BUILD_MIN_X + 1.65, z: -4.55, r: .85 });
+    // Frame_Old_Vapor bersandar partisi Ruang 4
+    placeMax(frame, roomCenterX(3) + 8.85, 0, 3.55, -Math.PI / 2 + .12, 1.75, .04, -.13);
+    propBoxes.push({ x: roomCenterX(3) + 8.85, z: 3.55, hw: .4, hd: 1.25 });
+  } catch (e) {
+    console.warn('Prop OpenSource3DAssets gagal dimuat, galeri tetap jalan', e);
+  }
+}
+
+// Asset Covatom berat yang di rev3 sempat ditolak, sekarang dimasukkan atas
+// permintaan Mondo: set perabot, pohon/bugenvil/bambu, gerobak/stand/
+// warkop, kursi goyang + lentera tua, celengan/kipas/TV/perintilan.
+// File di assets/covatom/ sudah dioptimasi lokal (tekstur maks 512px +
+// simplify geometri) dari unduhan katalog Covatom; kredit tetap sama.
+// Dimuat lazy satu-satu setelah pengunjung masuk (prioritas area terdekat),
+// placeholder peti kayu selama menunggu, fade-in saat datang, dan hanya
+// dirender bila areanya bersebelahan dengan posisi pemain (culling per area)
+// supaya total segitiga tidak membebani HP. Satu instance per asset.
+const heavyProps = [];   // { wrap, area, mats, fade }
+let heavyLoaded = 0;
+const HEAVY_COVATOM = [
+  // Lobby: kantin + angkringan DIHAPUS (permintaan Mondo), lobby bersih.
+  // Ruang 1: sudut santai ruang tamu + kursi goyang/lentera hangat, tak beraturan
+  { file: 'perabot-ruang-tamu', area: 0, x: -7.15, z: 4.3, rotY: Math.PI + .14, tiltZ: .045, h: 2.1, hw: 1.15, hd: .8 },
+  { file: 'perintilan-rumah-tamu', area: 0, x: -5.7, z: 5.05, rotY: Math.PI - .5, tiltX: .1, h: .8, hw: .45, hd: .45 },
+  { file: 'kursi-goyang', area: 0, x: 7.45, z: 4.5, rotY: Math.PI + .6, tiltZ: -.13, h: 1.18, hw: .55, hd: .55 },
+  { file: 'lentera-tua', area: 0, x: 6.5, z: 5.3, rotY: .9, tiltZ: 1.42, h: .58, hw: .42, hd: .3 },
+  { file: 'televisi', area: 0, x: 8.2, z: -3.15, rotY: -.95, tiltZ: .07, h: 1.05, hw: .55, hd: .4 },
+  { file: 'kipas-angin', area: 0, x: 8.4, z: -5.4, rotY: -.9, tiltX: -.16, tiltZ: .1, h: 1.18, hw: .35, hd: .35 },
+  { file: 'celengan', area: 0, x: 1.95, y: .74, z: 2.55, rotY: .5, tiltZ: 1.5, h: .3 },
+  // Ruang 2: taman dalam di sudut-sudut ruangan, miring alami
+  { file: 'rumpun-bambu', area: 1, x: 11.7, z: -4.15, rotY: .3, tiltZ: .05, h: 3.3, hw: 1.3, hd: 1.45 },
+  { file: 'pohon-kelapa', area: 1, x: 26.75, z: -4.3, rotY: 1.1, tiltZ: -.07, h: 3.35, hw: 1.2, hd: 1.2 },
+  { file: 'pohon-pisang', area: 1, x: 27.1, z: 4.5, rotY: 2.2, tiltX: .06, h: 3.05, hw: 1.3, hd: 1.0 },
+  { file: 'bougenville', area: 1, x: 11.9, z: 5.15, rotY: .8, tiltZ: .12, h: 1.15, hw: .55, hd: .55 },
+  // Ruang 3: sudut kantor/baca + stand teh TERTIDUR + tumpukan kursi miring
+  { file: 'perabot-kantor', area: 2, x: 30.75, z: 4.35, rotY: Math.PI - .18, tiltZ: -.04, h: 2.05, hw: 1.0, hd: .8 },
+  { file: 'stand-teh', area: 2, x: 45.65, z: 3.55, rotY: Math.PI + .35, tiltZ: 1.32, h: 2.3, hw: 1.25, hd: .85 },
+  { file: 'tumpukan-kursi', area: 2, x: 45.55, z: -4.7, rotY: .7, tiltZ: .19, tiltX: -.08, h: 1.28, hw: .7, hd: .5 },
+  // Ruang 4: tanpa asset Covatom berat; area bekas lapak dibiarkan clear.
+  // Ruang 5: sudut kamar sunyi + gerobak es MIRING + perintilan malam jatuh
+  { file: 'perabot-kamar', area: 4, x: 68.85, z: -4.15, rotY: .16, tiltZ: .035, h: 2.0, hw: 1.2, hd: 1.3 },
+  { file: 'gerobak-es', area: 4, x: 83.45, z: 4.35, rotY: Math.PI - .48, tiltZ: -.34, tiltX: .13, h: 2.1, hw: 1.15, hd: 1.0 },
+  { file: 'perintilan-malam', area: 4, x: 84.0, z: -3.0, rotY: -Math.PI / 2 + .4, tiltZ: .22, h: .85, hw: .45, hd: .95 },
+];
+async function loadHeavyCovatom() {
+  // Placeholder peti kayu + collider dipasang duluan, jadi jalur jalan aman
+  // dan tidak ada asset yang tiba-tiba muncul menabrak pemain.
+  const crateMat = new THREE.MeshStandardMaterial({ color: 0x8a5a30, roughness: .9, transparent: true, opacity: .55 });
+  const jobs = HEAVY_COVATOM.map((def) => {
+    const ph = new THREE.Mesh(new THREE.BoxGeometry((def.hw || .4) * 1.7, def.h * .8, (def.hd || .4) * 1.7), crateMat);
+    ph.position.set(def.x, (def.y || 0) + def.h * .4, def.z);
+    ph.rotation.order = 'YXZ';
+    ph.rotation.y = def.rotY;
+    ph.rotation.x = (def.tiltX || 0) * .55;
+    ph.rotation.z = (def.tiltZ || 0) * .55;
+    ph.updateMatrixWorld(true);
+    const phBox = new THREE.Box3().setFromObject(ph);
+    if (phBox.min.y < (def.y || 0)) ph.position.y += (def.y || 0) - phBox.min.y;
+    scene.add(ph);
+    if (def.hw) propBoxes.push({ x: def.x, z: def.z, hw: def.hw, hd: def.hd });
+    const entry = { wrap: ph, area: def.area, mats: [], fade: 1, placeholder: true };
+    heavyProps.push(entry);
+    return { def, entry };
+  });
+  // Tunggu sampai pengunjung masuk supaya loading awal tidak macet.
+  const started = performance.now();
+  while ((!entered || (characterLoadedFor && !actions.idle)) && performance.now() - started < 30000) {
+    await new Promise(r => setTimeout(r, 400));
+  }
+  try {
+    const GLTFLoader = THREE.GLTFLoader;
+    const loader = new GLTFLoader();
+    while (jobs.length) {
+      // Prioritas: area pemain saat ini, lalu yang bersebelahan.
+      const cur = currentAreaIndex();
+      jobs.sort((a, b) => Math.abs(a.def.area - cur) - Math.abs(b.def.area - cur));
+      const { def, entry } = jobs.shift();
+      try {
+        const gltf = await loader.loadAsync(`assets/covatom/${def.file}.glb`);
+        const obj = gltf.scene;
+        const bb = new THREE.Box3().setFromObject(obj);
+        const size = bb.getSize(new THREE.Vector3());
+        const centre = bb.getCenter(new THREE.Vector3());
+        obj.position.set(-centre.x, -bb.min.y, -centre.z);
+        const wrap = new THREE.Group();
+        wrap.add(obj);
+        wrap.scale.setScalar(def.h / Math.max(size.y, .001));
+        wrap.position.set(def.x, def.y || 0, def.z);
+        wrap.rotation.order = 'YXZ';
+        wrap.rotation.y = def.rotY;
+        wrap.rotation.x = def.tiltX || 0;
+        wrap.rotation.z = def.tiltZ || 0;
+        // Terbalik/tertidur/miring: angkat + pusatkan ulang dari bounding box
+        // supaya asset rebah di lantai, tidak tenggelam atau melayang.
+        wrap.updateMatrixWorld(true);
+        const wb = new THREE.Box3().setFromObject(wrap);
+        const wc = wb.getCenter(new THREE.Vector3());
+        wrap.position.x += def.x - wc.x;
+        wrap.position.z += def.z - wc.z;
+        wrap.position.y += (def.y || 0) - wb.min.y;
+        const mats = [];
+        obj.traverse(o => {
+          if (o.isMesh) {
+            o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
+            (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+              mats.push({ m, opacity: m.opacity ?? 1, transparent: m.transparent });
+              m.transparent = true; m.opacity = 0;
+            });
+          }
+        });
+        scene.add(wrap);
+        scene.remove(entry.wrap);
+        entry.wrap = wrap; entry.mats = mats; entry.fade = 0; entry.placeholder = false;
+        heavyLoaded++;
+      } catch (e) {
+        console.warn(`Asset Covatom ${def.file} gagal dimuat, placeholder tetap`, e);
+      }
+      // Jeda antar asset supaya frame tidak tersendat.
+      await new Promise(r => setTimeout(r, 120));
+    }
+  } catch (e) {
+    console.warn('Asset Covatom berat gagal dimuat, galeri tetap jalan', e);
+  }
+}
+function updateHeavyProps(dt) {
+  const cur = currentAreaIndex();
+  for (const p of heavyProps) {
+    p.wrap.visible = Math.abs(p.area - cur) <= 1;
+    if (p.fade < 1) {
+      p.fade = Math.min(1, p.fade + dt / .8);
+      for (const rec of p.mats) {
+        rec.m.opacity = rec.opacity * p.fade;
+        if (p.fade >= 1 && !rec.transparent) rec.m.transparent = false;
+      }
+    }
+  }
+}
+
+async function loadCharacter(ch = selectedCharacter) {
+  characterLoadedFor = ch.id;
+  const GLTFLoader = THREE.GLTFLoader;
+  const loader = new GLTFLoader();
+  // Placeholder ringan selama karakter terpilih dimuat (yang tidak dipilih
+  // tidak pernah dimuat).
+  if (!ucup) {
+    ucupInner = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(.3, .7, 6, 14),
+      new THREE.MeshStandardMaterial({ color: 0x8a7a5f, roughness: .85 }));
+    body.position.y = .82;
+    ucupInner.add(body);
+    ucup = new THREE.Group(); ucup.add(ucupInner);
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(.33, 24),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .2, depthWrite: false }));
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = .025;
+    ucup.add(shadow);
+    scene.add(ucup);
+    syncCharacter();
+    showRoomToast(`Memuat ${ch.name}…`);
+  }
+  // Clip animasi dimuat paralel dengan model supaya tidak antre di belakangnya.
+  const animPromise = ch.embeddedAnims ? Promise.resolve([]) : Promise.all(
+    [['idle', 'assets/character/anim-idle.glb'], ['walk', 'assets/character/anim-walk.glb'],
+     ['wave', 'assets/character/anim-wave.glb']].map(async ([nm, file]) => {
+      try {
+        const ag = await new THREE.GLTFLoader().loadAsync(file);
+        return (ag.animations || []).map(clip => { clip.name = nm; return clip; });
+      } catch (e) { console.warn('Animasi', nm, 'gagal', e); return []; }
+    })).then(list => list.flat());
+  try {
+    const gltf = await loader.loadAsync(ch.file);
+    const model = gltf.scene;
+    const bbox = new THREE.Box3().setFromObject(model);
+    const size = bbox.getSize(new THREE.Vector3());
+    const centre = bbox.getCenter(new THREE.Vector3());
+    model.position.set(-centre.x, -bbox.min.y, -centre.z);
+    model.traverse(o => {
+      if (o.isMesh) {
+        o.frustumCulled = false;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(m => {
+          if (!m) return;
+          m.side = THREE.DoubleSide;
+          if (m.map) { m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); }
+        });
+        if (ch.id === 'ucup' && mats[0] && !mats[0].map) {
+          new THREE.TextureLoader().load('assets/character/ucup-basecolor.jpg', (tex) => {
+            tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace;
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            mats[0].map = tex; mats[0].needsUpdate = true;
+          });
+        }
+      }
+      if (o.isBone) bones[o.name.replace(/^mixamorig:?/, '')] = o;
+    });
+    const inner = new THREE.Group();
+    inner.add(model);
+    inner.scale.setScalar(ch.height / Math.max(size.y, .001));
+    // Ganti placeholder dengan model asli
+    ucupInner.clear();
+    ucupInner.add(inner);
+    ucupInner.scale.setScalar(1);
+    mixer = new THREE.AnimationMixer(model);
+    actions = {}; currentAction = null;
+    let clips = gltf.animations || [];
+    if (!ch.embeddedAnims) clips = await animPromise;
+    clips.forEach(clip => {
+      const key = clip.name.toLowerCase();
+      if (!['idle', 'walk', 'wave'].includes(key)) return;
+      const action = mixer.clipAction(clip);
+      actions[key] = action;
+      if (key === 'wave') { WAVE_MS = Math.round(clip.duration * 1000); action.setLoop(THREE.LoopOnce, 1); action.clampWhenFinished = true; }
+    });
+    if (actions.idle) { currentAction = actions.idle; currentAction.play(); }
+    syncCharacter();
+  } catch (e) {
+    console.error('Karakter gagal dimuat, placeholder tetap', e);
+    characterLoadedFor = null;
+  }
+}
+function setUcupAction(name, fade = .22) {
+  const next = actions[name];
+  if (!next || next === currentAction) return;
+  next.reset().setEffectiveWeight(1).fadeIn(fade).play();
+  if (currentAction) currentAction.fadeOut(fade);
+  currentAction = next;
+}
+$('waveBtn').onclick = () => {
+  if (!ucup) return;
+  waveStart = performance.now();
+  waveUntil = waveStart + WAVE_MS;
+  player.action = 'wave';
+  if (actions.wave && currentAction === actions.wave) actions.wave.reset().play();
+};
+
+const WALK_MAX_SPEED = 2.0; // m/detik
+// Animasi bawaan GLB Mondo: Idle/Walk/Wave lewat AnimationMixer crossfade.
+// Kecepatan clip Walk disinkronkan ke kecepatan badan supaya tidak menyeret.
+function animateCharacter(dt, speedNorm, speedMs = 0) {
+  if (!ucup) return;
+  const waving = performance.now() < waveUntil;
+  if (!waving && player.action === 'wave') player.action = 'idle';
+  if (mixer) {
+    if (waving && actions.wave) setUcupAction('wave', .18);
+    else if (speedNorm > .05 && actions.walk) {
+      setUcupAction('walk', .2);
+      actions.walk.timeScale = Math.max(.55, Math.min(1.55, Math.max(speedMs, .3) / 1.35));
+    } else setUcupAction('idle', .28);
+    mixer.update(dt);
+  }
+}
+function syncCharacter() {
+  if (!ucup) return;
+  ucup.position.set(player.position.x, 0, player.position.z);
+  ucup.rotation.y = player.heading;
+}
+
+// ---------- Kontrol ----------
+function bindControls() {
+  addEventListener('keydown', e => {
+    keys.add(e.key.toLowerCase());
+    if (e.key === 'Escape') {
+      if (!$('detail').classList.contains('hidden')) closeDetail();
+      else if (focusedPainting) exitPaintingFocus(true);
+      document.querySelectorAll('#catalog,.sheet,#planBackdrop').forEach(el => el.classList.add('hidden'));
+      resetCanvasPointers();
+    }
+  });
+  addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+  const canvas = $('scene');
+  const joyEl = $('joystick'), stick = $('stick');
+  // Pointer aktif per peran: 'joy' (sentuh separuh kiri, joystick muncul di
+  // titik sentuh) atau 'cam' (separuh kanan / mouse, orbit kamera).
+  const pointers = new Map();
+  let joyPointer = null, joyOrigin = { x: 0, y: 0 }, pinchDist = 0;
+  const setStick = (dx, dy) =>
+    stick.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  hideJoystick = () => {
+    joyPointer = null;
+    joy.x = joy.y = 0; joy.active = false;
+    joyEl.classList.remove('show');
+    setStick(0, 0);
+  };
+  // Dipanggil sesudah teleport katalog/detail ditutup: pointer basi dari
+  // overlay/pinch sebelumnya dibersihkan supaya drag langsung memutar lagi
+  // (bug lama: kamera hanya bisa zoom out, tidak bisa diputar).
+  resetCanvasPointers = () => { pointers.clear(); pinchDist = 0; hideJoystick(); };
+  const camPointers = () => [...pointers.values()].filter(pt => pt.role === 'cam');
+
+  canvas.addEventListener('pointerdown', e => {
+    if (!entered) return;
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* pointer keburu lepas saat jank: tap tetap dicatat */ }
+    const wantJoy = e.pointerType === 'touch' && e.clientX < innerWidth * .52 && joyPointer === null;
+    const role = wantJoy ? 'joy' : 'cam';
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY,
+      role, downAt: e.timeStamp, moved: false }); // timeStamp asli: jank loading tidak memalsukan durasi tap
+    if (role === 'joy') {
+      joyPointer = e.pointerId;
+      // Bebas di mana saja di area gerak: pusat joystick = titik sentuh,
+      // dijaga tetap utuh di dalam layar.
+      joyOrigin = {
+        x: Math.max(66, Math.min(innerWidth - 66, e.clientX)),
+        y: Math.max(130, Math.min(innerHeight - 76, e.clientY)),
+      };
+      joyEl.style.left = joyOrigin.x + 'px';
+      joyEl.style.top = joyOrigin.y + 'px';
+      joyEl.classList.add('show');
+      joy.x = joy.y = 0; joy.active = true;
+      setStick(0, 0);
+    } else if (camPointers().length === 2) {
+      const [a, b] = camPointers();
+      pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  });
+  canvas.addEventListener('pointermove', e => {
+    const pt = pointers.get(e.pointerId);
+    if (!pt) return;
+    const dx = e.clientX - pt.x, dy = e.clientY - pt.y;
+    pt.x = e.clientX; pt.y = e.clientY;
+    if (Math.hypot(e.clientX - pt.startX, e.clientY - pt.startY) > 8) pt.moved = true;
+    if (pt.role === 'joy' && e.pointerId === joyPointer) {
+      let jx = e.clientX - joyOrigin.x, jy = e.clientY - joyOrigin.y;
+      const len = Math.hypot(jx, jy), max = 46;
+      if (len > max) { jx *= max / len; jy *= max / len; }
+      joy.x = jx / max; joy.y = jy / max; joy.active = true;
+      setStick(jx, jy);
+      // Jalan dari fokus lukisan: lepas hold, kamera orbit normal lagi.
+      if (focusedPainting && Math.hypot(joy.x, joy.y) > .22) exitPaintingFocus(false);
+    } else if (pt.role === 'cam' && !camAnim) {
+      const cams = camPointers();
+      if (cams.length === 1) {
+        if (focusedPainting && pt.moved) exitPaintingFocus(false);
+        camYaw -= dx * .0052;
+        camPitch = Math.max(.06, Math.min(1.15, camPitch + dy * .004));
+      } else if (cams.length === 2) {
+        const [a, b] = cams;
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinchDist > 0 && d > 0) {
+          if (focusedPainting) exitPaintingFocus(false);
+          camDist = Math.max(2.6, Math.min(8.5, camDist * pinchDist / d));
+        }
+        pinchDist = d;
+      }
+    }
+  });
+  const release = e => {
+    const pt = pointers.get(e.pointerId);
+    if (!pt) return;
+    const wasSingle = pointers.size === 1;
+    pointers.delete(e.pointerId);
+    if (pt.role === 'joy') hideJoystick();
+    if (camPointers().length < 2) pinchDist = 0;
+    // Tap (bukan drag): ditentukan gerakan kecil, bukan durasi — jank
+    // loading asset tidak boleh membatalkan tap yang sah. Berlaku juga
+    // saat kamera beranimasi, supaya klik kedua langsung masuk katalog.
+    if (wasSingle && entered && !pt.moved &&
+        Math.hypot(e.clientX - pt.startX, e.clientY - pt.startY) < 12) pickPainting(e.clientX, e.clientY);
+  };
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    if (!camAnim) {
+      if (focusedPainting) exitPaintingFocus(false);
+      camDist = Math.max(2.6, Math.min(8.5, camDist + Math.sign(e.deltaY) * .45));
+    }
+  }, { passive: false });
+}
+const raycaster = () => new THREE.Raycaster();
+function pickPainting(clientX, clientY) {
+  if (!THREE || !camera) return;
+  const ndc = new THREE.Vector2(clientX / innerWidth * 2 - 1, -(clientY / innerHeight) * 2 + 1);
+  const rc = raycaster();
+  rc.setFromCamera(ndc, camera);
+  const hit = rc.intersectObjects([...paintingMeshes, ...labelMeshes], false)[0];
+  if (!hit) {
+    if (focusedPainting) exitPaintingFocus(true); // tap kosong: kamera pulang
+    return;
+  }
+  focusPaintingFromWorld(hit.object.userData.painting, !!hit.object.userData.isLabel);
+}
+
+function resize() {
+  if (!renderer) return;
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+
+function collide(next) {
+  const minX = BUILD_MIN_X + .55;
+  const maxX = BUILD_MAX_X - .55;
+  next.x = Math.max(minX, Math.min(maxX, next.x));
+  next.z = Math.max(-ROOM_D / 2 + .62, Math.min(ROOM_D / 2 - .62, next.z));
+  // Partisi: hanya boleh lewat pintu tengah (lebar 2,8 m, jalur aman 2,36 m)
+  for (const px of PARTITIONS) {
+    const prevSide = Math.sign(player.position.x - px);
+    const nextSide = Math.sign(next.x - px);
+    if (prevSide !== 0 && nextSide !== 0 && prevSide !== nextSide && Math.abs(next.z) > 1.18) {
+      next.x = px + prevSide * .42;
+    }
+    if (Math.abs(next.x - px) < .42 && Math.abs(next.z) > 1.18) {
+      next.x = px + (player.position.x >= px ? .42 : -.42);
+    }
+  }
+  propBoxes.forEach(b => {
+    const dx = next.x - b.x, dz = next.z - b.z;
+    if (Math.abs(dx) < b.hw && Math.abs(dz) < b.hd) {
+      const pushX = b.hw - Math.abs(dx), pushZ = b.hd - Math.abs(dz);
+      if (pushX < pushZ) next.x = b.x + Math.sign(dx || 1) * b.hw;
+      else next.z = b.z + Math.sign(dz || 1) * b.hd;
+    }
+  });
+  propColliders.forEach(c => {
+    const dx = next.x - c.x, dz = next.z - c.z;
+    const d = Math.hypot(dx, dz), min = c.r + .34;
+    if (d > .001 && d < min) { next.x = c.x + dx / d * min; next.z = c.z + dz / d * min; }
+  });
+  return next;
+}
+
+let presenceTimer = 0;
+// --- Kedipan lampu bervariasi, siklus 15 detik per lampu ---
+// Tiap pola hanya beraksi ~2-3 detik dalam siklusnya, sisanya stabil;
+// fase antar ruangan digeser 3,75 detik jadi bergantian, tidak serentak.
+// Setiap siklus baru, tiap lampu mengacak ulang variasinya: pola bisa
+// berganti, kedalaman/durasi/jeda awal diacak dalam batas aman, jadi
+// kedipan tidak berulang persis. Semua celupan halus (sinus) dan tidak
+// pernah mati total: bukan strobo.
+function flickerDip(t, start, dur, depth) {
+  if (t < start || t > start + dur) return 1;
+  const s = Math.sin((t - start) / dur * Math.PI);
+  return 1 - depth * s * s;
+}
+function flickerFactor(pattern, t) {
+  switch (pattern) {
+    case 'slow': // redup pelan sekali, dalam dan lama
+      return flickerDip(t, 0, 2.6, .48);
+    case 'double': // kedip ganda pendek
+      return flickerDip(t, 0, .44, .6) * flickerDip(t, .66, .44, .52);
+    case 'irregular': // denyut tidak teratur, beberapa celupan dangkal
+      return flickerDip(t, 0, .5, .3) * flickerDip(t, .78, .34, .44)
+        * flickerDip(t, 1.38, .72, .24) * flickerDip(t, 2.34, .4, .36);
+    case 'waver': { // goyang pelan lalu satu celupan (Ruang 3, lampu lama)
+      const env = Math.sin(Math.min(t / 3.2, 1) * Math.PI);
+      const wobble = .9 + .07 * Math.sin(t * 2.3) + .03 * Math.sin(t * 7.7);
+      return (1 - (1 - wobble) * env) * flickerDip(t, 1.15, 1.1, .34);
+    }
+    default: return 1;
+  }
+}
+const FLICKER_PATTERNS = ['slow', 'double', 'waver', 'irregular'];
+function rollFlickerVariant(lamp) {
+  // Pola rumah dipertahankan separuh waktu, separuhnya pola lain acak.
+  const pattern = Math.random() < .5 ? lamp.pattern
+    : FLICKER_PATTERNS[Math.floor(Math.random() * FLICKER_PATTERNS.length)];
+  lamp.variant = {
+    pattern,
+    depthScale: .8 + Math.random() * .3, // celupan 80-110% kedalaman pola
+    durScale: .8 + Math.random() * .25, // durasi 80-105%: tetap dalam slot fase
+    jitter: Math.random() * .35, // jeda awal acak di dalam slotnya
+  };
+}
+function updateFlickerLamps(now) {
+  // Hormati prefers-reduced-motion: lampu stabil, tanpa kedipan sama sekali.
+  const still = reducedMotion.matches;
+  for (const lamp of flickerLamps) {
+    const local = now + lamp.phase;
+    const cycle = Math.floor(local / 15);
+    if (cycle !== lamp.cycle) { lamp.cycle = cycle; rollFlickerVariant(lamp); }
+    let f = 1;
+    if (!still && lamp.variant) {
+      const v = lamp.variant;
+      const t = ((local % 15) - v.jitter) / v.durScale;
+      if (t >= 0) f = Math.max(.38, 1 - (1 - flickerFactor(v.pattern, t)) * v.depthScale);
+    }
+    lamp.factor = f;
+    lamp.light.intensity = lamp.base * f;
+    lamp.sprite.opacity = .34 * f;
+    lamp.bulb.color.setRGB(f, .9 * f, .69 * f);
+  }
+}
+// --- Pool spotlight asli: bergilir ke lukisan terdekat pemain ---
+let spotAssignTimer = 0;
+function aimSpot(light, p) {
+  const inward = p.z < 0 ? 1 : -1;
+  light.position.set(p.x, 3.92, p.z + inward * 2.55);
+  light.target.position.set(p.x, p.y, p.z);
+}
+function updateSpotPool(dt) {
+  spotAssignTimer -= dt;
+  if (spotAssignTimer <= 0) {
+    spotAssignTimer = .25;
+    const sorted = [...paintings].sort((a, b) =>
+      ((a.x - player.position.x) ** 2 + (a.z - player.position.z) ** 2)
+      - ((b.x - player.position.x) ** 2 + (b.z - player.position.z) ** 2));
+    // Lukisan yang sedang difokus kamera selalu kebagian spotlight asli.
+    if (focusedPainting) {
+      const fi = sorted.indexOf(focusedPainting);
+      if (fi > 0) { sorted.splice(fi, 1); sorted.unshift(focusedPainting); }
+    }
+    // Berkas kerucut hanya digambar dekat pemain: hemat raster di HP,
+    // ruangan jauh tetap terbaca dari pool dinding/lantainya.
+    for (const c of coneMeshes) c.mesh.visible = Math.abs(c.painting.x - player.position.x) < 17;
+    const wanted = sorted.slice(0, spotPool.length);
+    const unclaimed = wanted.filter(p => !spotPool.some(s => s.painting === p));
+    for (const s of spotPool) {
+      if (s.painting && wanted.includes(s.painting)) s.want = s.painting;
+      else s.want = unclaimed.shift() || null;
+    }
+  }
+  for (const s of spotPool) {
+    if (s.want !== s.painting) {
+      s.fade -= dt * 5; // redup dulu, baru pindah: tidak ada lompatan cahaya
+      if (s.fade <= 0) {
+        s.fade = 0;
+        s.painting = s.want;
+        if (s.painting) aimSpot(s.light, s.painting);
+      }
+    } else if (s.painting) {
+      s.fade = Math.min(1, s.fade + dt * 2.6);
+    }
+    const e = s.fade * s.fade * (3 - 2 * s.fade);
+    s.light.intensity = SPOT_INTENSITY * e;
+  }
+}
+function updateLighting(dt) {
+  updateSpotPool(dt);
+  updateFlickerLamps(performance.now() / 1000);
+}
+function loop() {
+  const rawDt = clock.getDelta();
+  const dt = Math.min(rawDt, .05);
+  if (!entered) return; // entry screen: scene belum perlu digambar
+  // Input gerak relatif kamera
+  let ix = joy.x, iz = joy.y;
+  if (keys.has('a') || keys.has('arrowleft')) ix -= 1;
+  if (keys.has('d') || keys.has('arrowright')) ix += 1;
+  if (keys.has('w') || keys.has('arrowup')) iz -= 1;
+  if (keys.has('s') || keys.has('arrowdown')) iz += 1;
+  if (params.has('walk')) { iz = -1; ix = .25; }
+  if (focusedPainting && (keys.has('w') || keys.has('a') || keys.has('s') || keys.has('d'))) exitPaintingFocus(false);
+  const rawLen = Math.hypot(ix, iz);
+  let speedNorm = 0;
+  let desiredVx = 0, desiredVz = 0;
+  if (entered && rawLen > .14 && !camAnim) {
+    const mag = Math.min(1, (rawLen - .14) / .86);
+    const curved = mag * mag * (3 - 2 * mag); // smoothstep: awal lembut, ujung penuh
+    const nx = ix / rawLen, nz = iz / rawLen;
+    const sin = Math.sin(camYaw), cos = Math.cos(camYaw);
+    const moveX = nx * cos + nz * sin;
+    const moveZ = nz * cos - nx * sin;
+    const speed = WALK_MAX_SPEED * (0.3 + 0.7 * curved);
+    desiredVx = moveX * speed;
+    desiredVz = moveZ * speed;
+    const targetHeading = Math.atan2(moveX, moveZ);
+    let diff = targetHeading - player.heading;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    const turnRate = 9 - Math.min(4, Math.abs(diff) * 1.6);
+    player.heading += diff * Math.min(1, dt * turnRate);
+  }
+  // Akselerasi & berhenti halus, tidak teleport kecepatan.
+  const accel = 1 - Math.exp(-dt * (desiredVx || desiredVz ? 6 : 8));
+  velocity.x += (desiredVx - velocity.x) * accel;
+  velocity.z += (desiredVz - velocity.z) * accel;
+  if (Math.hypot(velocity.x, velocity.z) < .02 && !desiredVx && !desiredVz) velocity.x = velocity.z = 0;
+  if (entered && (velocity.x || velocity.z)) {
+    const next = collide({
+      x: player.position.x + velocity.x * dt,
+      z: player.position.z + velocity.z * dt,
+    });
+    const actual = Math.hypot(next.x - player.position.x, next.z - player.position.z);
+    speedNorm = Math.min(1, actual / (WALK_MAX_SPEED * dt || 1));
+    if (actual < Math.hypot(velocity.x, velocity.z) * dt * .25) { velocity.x *= .4; velocity.z *= .4; }
+    player.position.x = next.x; player.position.z = next.z;
+    player.action = speedNorm > .04 ? 'walk' : player.action;
+  }
+  if (speedNorm <= .04 && performance.now() >= waveUntil) player.action = 'idle';
+  player.speed = speedNorm;
+  syncCharacter();
+  animateCharacter(dt, speedNorm, speedNorm * WALK_MAX_SPEED);
+  updateRoomLabel();
+
+  if (camHold && !camAnim) {
+    camera.position.copy(camHold.pos);
+    camLookCurrent = camHold.look.clone();
+    camera.lookAt(camHold.look);
+    updateLighting(dt);
+    updateHeavyProps(dt);
+    renderer.render(scene, camera);
+    return;
+  }
+  if (camAnim) {
+    camAnim.t += Math.min(rawDt, .25); // waktu asli: tween tidak slow-motion saat FPS drop
+    const u = Math.min(1, camAnim.t / camAnim.dur);
+    const e = u * u * (3 - 2 * u); // smoothstep halus
+    camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, e);
+    camLookCurrent = new THREE.Vector3().lerpVectors(camAnim.fromLook, camAnim.toLook, e);
+    camera.lookAt(camLookCurrent);
+    if (u >= 1) { const done = camAnim.onDone; camAnim = null; snapCamera = false; done?.(); }
+    updateLighting(dt);
+    updateHeavyProps(dt);
+    renderer.render(scene, camera);
+    return;
+  }
+  const target = new THREE.Vector3(player.position.x, 1.42, player.position.z);
+  if (!camTargetSmooth || snapCamera) camTargetSmooth = target.clone();
+  else camTargetSmooth.lerp(target, 1 - Math.exp(-dt * 10));
+  // Tarik kamera masuk bila garis target->kamera menembus partisi di luar pintu.
+  let effDist = camDist;
+  for (let iter = 0; iter < 3; iter++) {
+    const test = new THREE.Vector3(
+      target.x + Math.sin(camYaw) * Math.cos(camPitch) * effDist,
+      target.y + Math.sin(camPitch) * effDist,
+      target.z + Math.cos(camYaw) * Math.cos(camPitch) * effDist);
+    let blocked = false;
+    for (const px of PARTITIONS) {
+      const t = (px - target.x) / (test.x - target.x || 1e-6);
+      if (t > .08 && t < 1) {
+        const zAt = target.z + (test.z - target.z) * t;
+        if (Math.abs(zAt) > 1.25) { blocked = true; break; }
+      }
+    }
+    if (!blocked) break;
+    effDist *= .72;
+  }
+  effDist = Math.max(2.1, effDist);
+  const camPos = new THREE.Vector3(
+    target.x + Math.sin(camYaw) * Math.cos(camPitch) * effDist,
+    target.y + Math.sin(camPitch) * effDist,
+    target.z + Math.cos(camYaw) * Math.cos(camPitch) * effDist);
+  camPos.x = Math.max(BUILD_MIN_X + .35, Math.min(BUILD_MAX_X - .35, camPos.x));
+  camPos.z = Math.max(-ROOM_D / 2 + .35, Math.min(ROOM_D / 2 - .35, camPos.z));
+  camPos.y = Math.max(.55, Math.min(WALL_H - .25, camPos.y));
+  if (snapCamera) { camera.position.copy(camPos); snapCamera = false; }
+  else camera.position.lerp(camPos, 1 - Math.exp(-dt * 6.5));
+  camLookCurrent = camTargetSmooth.clone();
+  camera.lookAt(camTargetSmooth);
+
+  updateLighting(dt);
+  updateHeavyProps(dt);
+  presenceTimer += dt;
+  if (presenceTimer > .1) { presenceTimer = 0; presence.publish(player); }
+  renderer.render(scene, camera);
+}
+
+window.__carti = { player, paintings, rooms, presence, focusPainting, focusPaintingFromWorld, pickPainting, teleportToRoom, openDetail, debug: () => ({ area: currentAreaIndex(), velocity: { ...velocity }, waveRunning: performance.now() < waveUntil, waveTime: waveUntil ? Math.max(0, (performance.now() - waveStart) / 1000) : null, bones: Object.keys(bones), heavyLoaded, heavyTotal: HEAVY_COVATOM.length, actions: Object.keys(actions), currentAction: currentAction ? Object.keys(actions).find(k => actions[k] === currentAction) : null, camYaw, camPitch, camDist, camAnim: !!camAnim, focused: focusedPainting ? focusedPainting.id : null, joyVisible: $('joystick').classList.contains('show'), joy: { x: +joy.x.toFixed(2), y: +joy.y.toFixed(2) }, camPos: camera ? camera.position.toArray().map(v => +v.toFixed(2)) : null, lighting: { spots: spotPool.map(s => ({ painting: s.painting ? s.painting.id : null, intensity: +s.light.intensity.toFixed(2) })), flicker: flickerLamps.map(l => ({ pattern: l.variant ? l.variant.pattern : l.pattern, phase: l.phase, factor: +(l.light.intensity / l.base).toFixed(3) })), reducedMotion: reducedMotion.matches } }) };
+buildCatalog();
+// Space: tunda init 3D agar halaman termuat dulu, entry screen tampil cepat.
+setTimeout(init, 30);
+</script>
+</body>
+</html>
