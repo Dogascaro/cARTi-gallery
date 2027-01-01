@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>C[art]i Gallery</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon.png">
 <meta name="description" content="Galeri seni 3D neo-ekspresionis berisi 46 lukisan coretan liar, dijelajahi bersama Ucup.">
 <style>
 @font-face{font-family:"Permanent Marker";src:url("assets/identity/permanent-marker.woff2") format("woff2");font-weight:400;font-display:swap}
@@ -1061,6 +1063,52 @@ function layoutPaintings() {
 }
 layoutPaintings();
 
+// --- Konfigurasi dinamis dari admin (lukisan baru, meta, mode tutup) ---
+// Gagal/timeout = galeri jalan seperti biasa dengan 46 lukisan asli.
+const ADMIN_API = 'https://carti-gallery-realtime.ucuup.workers.dev';
+let galleryConfigApplied = false;
+async function applyGalleryConfig() {
+  if (galleryConfigApplied) return; galleryConfigApplied = true;
+  try {
+    const mp = params.get('mp');
+    const base = (mp && /^wss?:\/\/(localhost|127\.0\.0\.1)/.test(mp))
+      ? mp.replace(/^ws/, 'http') : ADMIN_API;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 2500);
+    const res = await fetch(base + '/config', { signal: ctl.signal });
+    clearTimeout(timer);
+    if (!res.ok) return;
+    const cfg = await res.json();
+    if (cfg.closed) {
+      const ov = document.createElement('div');
+      ov.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(9,12,21,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;color:#f4f1ea';
+      ov.innerHTML = '<div style="font-size:26px;font-weight:800">C[<span style="color:#e0a458">art</span>]i Gallery sedang tutup</div><p style="color:#a8adbf;max-width:420px;line-height:1.6"></p>';
+      ov.querySelector('p').textContent = cfg.closedMessage || 'Mampir lagi nanti ya.';
+      document.body.appendChild(ov);
+    }
+    const meta = Object.fromEntries((cfg.meta || []).map(m => [m.painting_id, m]));
+    for (let i = paintings.length - 1; i >= 0; i--) {
+      const m = meta[paintings[i].id];
+      if (!m) continue;
+      if (m.hidden) { paintings.splice(i, 1); continue; }
+      if (m.title) paintings[i].title = m.title;
+      if (m.description) paintings[i].description = m.description;
+      if (m.room !== null && m.room !== undefined) paintings[i].room = m.room;
+      if (m.sort !== null && m.sort !== undefined) paintings[i].sort = m.sort;
+    }
+    (cfg.artworks || []).filter(a => !a.hidden).forEach(a => {
+      paintings.push({ id: 'baru-' + a.id, title: a.title, description: a.description,
+        room: a.room, roomName: rooms[a.room] ? rooms[a.room].name : '', sort: a.sort ?? 0,
+        aspect: a.aspect || .75, color: '#8a8378',
+        wall: base + '/art/' + a.id, detail: base + '/art/' + a.id, isNew: true });
+    });
+    paintings.sort((a, b) => (a.room - b.room) || ((a.sort ?? 999) - (b.sort ?? 999)));
+    byId.clear(); paintings.forEach((p, i) => byId.set(p.id, i));
+    layoutPaintings();
+    buildCatalog();
+  } catch (e) { /* server mati: fallback 46 lukisan asli */ }
+}
+
 // ---------- State pemain + presence stub ----------
 const player = createPlayerState();
 player.position = { x: LOBBY_X + .6, y: 0, z: 0 }; // sejajar runner & pintu
@@ -1089,8 +1137,8 @@ function buildCatalog() {
     b.onclick = () => { catalogFilter = value; buildCatalog(); };
     filters.appendChild(b);
   };
-  mk('Semua · 46', -1);
-  rooms.forEach((r, i) => mk(`${i + 1}. ${ROOM_TITLES[i]} · ${r.count}`, i));
+  mk('Semua · ' + paintings.length, -1);
+  rooms.forEach((r, i) => mk(`${i + 1}. ${ROOM_TITLES[i]} · ${paintings.filter(p => p.room === i).length}`, i));
   const grid = $('catalogGrid');
   grid.innerHTML = '';
   let shown = 0;
@@ -1102,12 +1150,12 @@ function buildCatalog() {
     card.type = 'button';
     card.dataset.paintingId = p.id;
     card.setAttribute('aria-label', `Lukisan nomor ${p.id}, Ruang ${p.room + 1} ${ROOM_TITLES[p.room]}`);
-    card.innerHTML = `<img loading="lazy" src="${p.wall}" alt="Lukisan nomor ${p.id}"><div><strong>No. ${p.id}</strong><span>Ruang ${p.room + 1} · ${ROOM_TITLES[p.room]}</span><small>${p.roomName}</small></div>`;
+    card.innerHTML = `<img loading="lazy" src="${p.wall}" alt="${p.title || ('Lukisan nomor ' + p.id)}"><div><strong>${p.title || ('No. ' + p.id)}</strong><span>Ruang ${p.room + 1} · ${ROOM_TITLES[p.room]}</span><small>${p.description || p.roomName}</small></div>`;
     card.onclick = () => openDetail(i);
     grid.appendChild(card);
   });
   $('catalogCount').textContent = catalogFilter < 0
-    ? '46 lukisan · tap buat lihat detailnya'
+    ? paintings.length + ' lukisan · tap buat lihat detailnya'
     : `${shown} lukisan di Ruang ${catalogFilter + 1} · tap buat lihat detailnya`;
 }
 function openDetail(i, fromWorld = false) {
@@ -1116,8 +1164,8 @@ function openDetail(i, fromWorld = false) {
   const p = paintings[detailIndex];
   $('detailImg').src = p.detail;
   $('detailImg').alt = `Lukisan nomor ${p.id}`;
-  $('detailTitle').textContent = `Lukisan No. ${p.id}`;
-  $('detailMeta').textContent = `Ruang ${p.room + 1} · ${ROOM_TITLES[p.room]} — ${p.roomName}`;
+  $('detailTitle').textContent = p.title || `Lukisan No. ${p.id}`;
+  $('detailMeta').textContent = `Ruang ${p.room + 1} · ${ROOM_TITLES[p.room]} — ${p.description || p.roomName}`;
   $('detail').classList.remove('hidden');
 }
 $('prevBtn').onclick = () => openDetail(detailIndex - 1, detailFromWorld);
@@ -1149,7 +1197,7 @@ function clearPaintingFocus() {
   $('focusChip').classList.remove('show');
 }
 function showFocusChip(p) {
-  $('focusChipText').innerHTML = `Lukisan ${p.id}<small>Ruang ${p.room + 1}</small>`;
+  $('focusChipText').innerHTML = `${p.title || ('Lukisan ' + p.id)}<small>Ruang ${p.room + 1}</small>`;
   $('hint').classList.add('faded');
   $('focusChip').classList.add('show');
 }
@@ -2452,6 +2500,7 @@ async function init() {
   if (innerWidth / innerHeight < .75) { camDist = 6.6; camPitch = .34; }
 
   try { await Promise.race([document.fonts.load('64px "Permanent Marker"'), new Promise(r => setTimeout(r, 900))]); } catch (e) {}
+  await applyGalleryConfig();
   buildRooms();
   buildPaintings();
   buildSpotlightFixtures();
@@ -7330,8 +7379,24 @@ class MultiplayerClient {
         }
         break;
       }
+      case 'announce':
+        this.systemMsg('📣 ' + msg.text);
+        showRoomToast(msg.text);
+        break;
+      case 'kicked':
+        this.noRetry = true;
+        this.systemMsg(msg.message || 'Kamu dikeluarkan oleh admin.');
+        showRoomToast('Dikeluarkan oleh admin');
+        if (this.ws) { try { this.ws.close(); } catch (_) {} }
+        break;
       case 'error':
-        if (msg.code === 'full') {
+        if (msg.code === 'blocked_word') {
+          this.systemMsg(msg.message || 'Pesan mengandung kata yang diblokir.');
+        } else if (msg.code === 'closed') {
+          this.noRetry = true;
+          this.systemMsg(msg.message || 'Galeri sedang tutup.');
+          showRoomToast('Galeri sedang tutup');
+        } else if (msg.code === 'full') {
           this.fullRetry = true;
           this.count = this.max;
           this.setStatus('full');
@@ -8162,6 +8227,16 @@ function loop() {
   renderFrame();
 }
 
+// Statistik admin: ruangan yang dikunjungi + lukisan yang difokuskan.
+setInterval(() => {
+  try {
+    if (!presence || !presence.connected) return;
+    const d = window.__carti && window.__carti.debug();
+    if (!d) return;
+    if (d.area !== window.__cartiLastArea) { window.__cartiLastArea = d.area; presence.send({ t: 'room', room: d.area }); }
+    if (d.focused && d.focused !== window.__cartiLastFocus) { window.__cartiLastFocus = d.focused; presence.send({ t: 'click', painting: String(d.focused) }); }
+  } catch (e) {}
+}, 2500);
 window.__carti = { player, paintings, rooms, presence, mp: () => presence.snapshot(), focusPainting, focusPaintingFromWorld, pickPainting, teleportToRoom, openDetail, setFxTime: (t) => { fxTime = t; }, debug: () => ({ area: currentAreaIndex(), velocity: { ...velocity }, waveRunning: performance.now() < waveUntil, waveTime: waveUntil ? Math.max(0, (performance.now() - waveStart) / 1000) : null, heavyLoaded, heavyTotal: HEAVY_COVATOM.length, actions: Object.keys(actions), currentAction: currentAction ? Object.keys(actions).find(k => actions[k] === currentAction) : null, camYaw, camPitch, camDist, camAnim: !!camAnim, focused: focusedPainting ? focusedPainting.id : null, joyVisible: $('joystick').classList.contains('show'), joy: { x: +joy.x.toFixed(2), y: +joy.y.toFixed(2) }, camPos: camera ? camera.position.toArray().map(v => +v.toFixed(2)) : null, lighting: { spots: spotPool.map(s => ({ painting: s.painting ? s.painting.id : null, intensity: +s.light.intensity.toFixed(2) })), flicker: flickerLamps.map(l => ({ pattern: l.variant ? l.variant.pattern : l.pattern, phase: l.phase, factor: +(l.light.intensity / l.base).toFixed(3) })), reducedMotion: reducedMotion.matches }, fx: fxDebug(), fps: +fpsEma.toFixed(1),
   render: renderer ? { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles } : null }) };
 buildCatalog();
