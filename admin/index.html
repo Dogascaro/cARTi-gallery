@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin C[art]i Gallery</title>
+<link rel="icon" type="image/png" href="../favicon.png">
+<style>
+:root{--bg:#0d0f16;--panel:#171a24;--line:#2a2f42;--ink:#f4f1ea;--dim:#a8adbf;--accent:#e0a458;--bad:#e06c5a;--ok:#7fc97f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-sans-system,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header img{width:40px;height:40px;border-radius:10px}
+h1{font-size:20px;margin:0}h1 b{color:var(--accent)}
+nav{display:flex;gap:8px;padding:12px 20px;flex-wrap:wrap}
+nav button,.btn{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:10px 18px;cursor:pointer;font:inherit;min-height:44px}
+nav button.active{background:var(--accent);color:#14100b;font-weight:700}
+.btn.primary{background:var(--accent);color:#14100b;font-weight:700}
+.btn.danger{border-color:var(--bad);color:var(--bad)}
+main{padding:8px 20px 60px;max-width:1100px;margin:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card .n{font-size:30px;font-weight:800}.card .l{color:var(--dim);font-size:13px}
+table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:16px;overflow:hidden}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:top}
+th{color:var(--dim);font-weight:600}
+input,select,textarea{background:#0d0f16;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font:inherit;width:100%;min-height:44px}
+label{display:block;margin:14px 0 6px;color:var(--dim);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.art{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px}
+.art img{width:100%;height:150px;object-fit:cover;border-radius:10px;background:#000}
+.art .row{display:flex;gap:8px;margin-top:8px}.art .row>*{flex:1}
+.hidden{display:none!important}.note{color:var(--dim);line-height:1.6}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--accent);padding:12px 20px;border-radius:999px;opacity:0;transition:.3s;pointer-events:none;max-width:92vw;text-align:center}
+#toast.show{opacity:1}
+@media(max-width:640px){th:nth-child(4),td:nth-child(4){display:none}}
+</style>
+</head>
+<body>
+<header>
+  <img src="../favicon.png" alt="Logo Sahabat Ucup">
+  <h1>C[<b>art</b>]i Gallery — Admin</h1>
+  <span style="flex:1"></span>
+  <a class="btn" href="../" style="text-decoration:none">Lihat galeri</a>
+  <button class="btn" id="logoutBtn">Keluar</button>
+</header>
+
+<main id="loginView" class="hidden">
+  <div class="card" style="max-width:520px;margin:40px auto;text-align:center">
+    <h2>Login admin</h2>
+    <p class="note" id="loginNote">Hanya akun Google pemilik galeri yang bisa masuk.</p>
+    <button class="btn primary" id="loginBtn" style="width:100%">Login dengan Google</button>
+  </div>
+</main>
+
+<div id="appView" class="hidden">
+<nav id="tabs">
+  <button data-tab="ringkasan" class="active">Ringkasan</button>
+  <button data-tab="kunjungan">Kunjungan</button>
+  <button data-tab="chat">Chat</button>
+  <button data-tab="lukisan">Lukisan</button>
+  <button data-tab="tambah">Tambah Art</button>
+  <button data-tab="atur">Pengaturan</button>
+</nav>
+<main>
+  <section id="tab-ringkasan">
+    <div class="cards" id="statCards"></div>
+    <div class="card"><h3>Pemain online sekarang</h3><div id="players"></div></div>
+    <div class="card" style="margin-top:12px"><h3>Ruangan teramai & lukisan terklik</h3><div id="tops" class="note"></div></div>
+    <div class="card" style="margin-top:12px"><h3>Pengumuman ke pengunjung online</h3>
+      <label>Isi pengumuman</label><input id="announceText" maxlength="200" placeholder="Mis. Galeri tutup 10 menit lagi ya">
+      <p><button class="btn primary" id="announceBtn">Kirim pengumuman</button></p></div>
+  </section>
+
+  <section id="tab-kunjungan" class="hidden">
+    <p class="note">Riwayat kunjungan disimpan selamanya. <button class="btn" id="exportVisits">Ekspor CSV</button></p>
+    <div style="overflow:auto"><table><thead><tr><th>Nama</th><th>Karakter</th><th>Masuk</th><th>Durasi</th></tr></thead><tbody id="visitRows"></tbody></table></div>
+  </section>
+
+  <section id="tab-chat" class="hidden">
+    <p class="note">Riwayat chat disimpan 30 hari lalu terhapus otomatis. Pesan yang dihapus hilang dari riwayat (yang sudah terkirim ke layar pengunjung tidak bisa ditarik). <button class="btn" id="exportChats">Ekspor CSV</button></p>
+    <div style="overflow:auto"><table><thead><tr><th>Nama</th><th>Pesan</th><th>Waktu</th><th></th></tr></thead><tbody id="chatRows"></tbody></table></div>
+  </section>
+
+  <section id="tab-lukisan" class="hidden">
+    <h3>Art baru dari admin</h3><div class="grid" id="newArtGrid"></div>
+    <h3 style="margin-top:28px">46 lukisan asli</h3>
+    <p class="note">Edit judul/deskripsi, pindah ruangan, sembunyikan, atau atur urutan (angka kecil tampil duluan di ruangan itu).</p>
+    <div class="grid" id="origGrid"></div>
+  </section>
+
+  <section id="tab-tambah" class="hidden">
+    <div class="card" style="max-width:560px">
+      <h3>Tambah art baru</h3>
+      <label>Gambar lukisan</label><input type="file" id="artFile" accept="image/*">
+      <img id="artPreview" class="hidden" style="width:100%;border-radius:12px;margin-top:10px" alt="Pratinjau">
+      <label>Judul</label><input id="artTitle" maxlength="120" placeholder="Judul karya">
+      <label>Deskripsi</label><textarea id="artDesc" rows="3" maxlength="500"></textarea>
+      <label>Ruangan</label><select id="artRoom"></select>
+      <p class="note">Gambar otomatis dikecilkan sebelum upload. Karya tampil di ruangan pilihan, bergabung dengan lukisan yang ada (slot/rotasi dinding).</p>
+      <button class="btn primary" id="artUpload" style="width:100%">Upload & tampilkan</button>
+    </div>
+  </section>
+
+  <section id="tab-atur" class="hidden">
+    <div class="card">
+      <h3>Mode tutup galeri</h3>
+      <label><input type="checkbox" id="closedCheck" style="width:auto;min-height:auto"> Galeri ditutup untuk pengunjung</label>
+      <label>Pesan untuk pengunjung</label><input id="closedMsg" maxlength="200" placeholder="Mis. Sedang ganti lukisan, buka lagi besok">
+      <p><button class="btn primary" id="closedSave">Simpan mode tutup</button></p>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3>Kata yang diblokir di chat</h3>
+      <label>Satu kata per baris</label><textarea id="blockedWords" rows="6"></textarea>
+      <p><button class="btn primary" id="blockedSave">Simpan kata blokir</button></p>
+    </div>
+  </section>
+</main>
+</div>
+<div id="toast"></div>
+
+<script>
+const API = "https://carti-gallery-realtime.ucuup.workers.dev";
+const ROOMS = ["Ruang 1 · Wajah yang Kebanyakan","Ruang 2 · Peliharaan di Bawah Lidah","Ruang 3 · Maaf, Suaranya Tumpah","Ruang 4 · Bising Tanpa Mulut","Ruang 5 · Sisa Demam Jam Tiga"];
+const ORIG = [{"id":"1","room":0},{"id":"3","room":0},{"id":"5","room":0},{"id":"12","room":0},{"id":"17","room":0},{"id":"23","room":0},{"id":"27","room":0},{"id":"29","room":0},{"id":"31","room":0},{"id":"9","room":1},{"id":"11","room":1},{"id":"14","room":1},{"id":"15","room":1},{"id":"15.1","room":1},{"id":"16","room":1},{"id":"21","room":1},{"id":"30","room":1},{"id":"2","room":2},{"id":"7","room":2},{"id":"10","room":2},{"id":"13","room":2},{"id":"18","room":2},{"id":"19","room":2},{"id":"20","room":2},{"id":"22","room":2},{"id":"25","room":2},{"id":"28","room":2},{"id":"33","room":2},{"id":"35","room":2},{"id":"43","room":2},{"id":"4","room":3},{"id":"6","room":3},{"id":"24","room":3},{"id":"26","room":3},{"id":"32","room":3},{"id":"45","room":3},{"id":"8","room":4},{"id":"34","room":4},{"id":"36","room":4},{"id":"37","room":4},{"id":"38","room":4},{"id":"39","room":4},{"id":"40","room":4},{"id":"41","room":4},{"id":"42","room":4},{"id":"44","room":4}];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),3200); }
+async function api(path, opts={}){
+  const res = await fetch(API+path,{credentials:"include",headers:{"content-type":"application/json"},...opts});
+  const data = await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(data.error||("HTTP "+res.status));
+  return data;
+}
+const fmtTime=(ts)=>new Date(ts).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"});
+const fmtDur=(a,b)=>{ if(!b) return "masih di galeri"; const s=Math.round((b-a)/1000); return s<60?s+" dtk":Math.floor(s/60)+" mnt "+(s%60)+" dtk"; };
+function downloadCsv(name, rows){
+  const csv = rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\n");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download=name; a.click();
+}
+let visitsCache=[], chatsCache=[];
+
+async function loadOverview(){
+  const d = await api("/admin/api/overview");
+  const cards=[["Online sekarang",d.online+"/20"],["Kunjungan 24 jam",d.visitsToday],["Kunjungan 7 hari",d.visitsWeek],
+    ["Total kunjungan",d.visitsTotal],["Chat (30 hari)",d.chatsTotal],
+    ["Jam tersibuk",d.busiestHour===null?"—":String(d.busiestHour).padStart(2,"0")+".00 WIB"]];
+  $("statCards").innerHTML=cards.map(c=>`<div class="card"><div class="n">${esc(c[1])}</div><div class="l">${esc(c[0])}</div></div>`).join("");
+  $("players").innerHTML = d.players.length ? d.players.map(p=>
+    `<p>${esc(p.name)} · ${esc(p.character)} <button class="btn danger" data-kick="${esc(p.id)}" data-name="${esc(p.name)}">Kick</button></p>`).join("")
+    : '<p class="note">Tidak ada yang online.</p>';
+  const roomNames=["Lobby",...ROOMS];
+  $("tops").innerHTML =
+    "<b>Ruangan:</b> "+(d.rooms.map(r=>`${esc(roomNames[r.room+1]||("Ruang "+(r.room+1)))} (${r.count})`).join(" · ")||"belum ada data")+
+    "<br><b>Lukisan terklik:</b> "+(d.clicks.map(c=>`No. ${esc(c.painting_id)} (${c.count})`).join(" · ")||"belum ada data");
+  $("closedCheck").checked=Boolean(d.closed.closed); $("closedMsg").value=d.closed.message||"";
+  $("blockedWords").value=(d.blocked||[]).join("\n");
+}
+window.kick=async(id,name)=>{ if(!confirm("Keluarkan "+name+" dari galeri?"))return;
+  await api("/admin/api/kick",{method:"POST",body:JSON.stringify({id})}); toast(name+" dikeluarkan"); loadOverview(); };
+
+async function loadVisits(){
+  const d=await api("/admin/api/visits?limit=500"); visitsCache=d.visits;
+  $("visitRows").innerHTML=d.visits.map(v=>`<tr><td>${esc(v.name)}</td><td>${esc(v.character)}</td><td>${fmtTime(v.joined_at)}</td><td>${fmtDur(v.joined_at,v.left_at)}</td></tr>`).join("")||'<tr><td colspan="4">Belum ada kunjungan tercatat.</td></tr>';
+}
+async function loadChats(){
+  const d=await api("/admin/api/chats?limit=500"); chatsCache=d.chats;
+  $("chatRows").innerHTML=d.chats.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.text)}</td><td>${fmtTime(c.ts)}</td>
+    <td>${c.deleted?"":`<button class="btn danger" data-delchat="${c.id}">Hapus</button>`}</td></tr>`).join("")||'<tr><td colspan="4">Belum ada chat tercatat.</td></tr>';
+}
+window.delChat=async(id)=>{ await api("/admin/api/chats/"+id,{method:"DELETE"}); toast("Pesan dihapus dari riwayat"); loadChats(); };
+
+function roomOptions(sel){ return ROOMS.map((r,i)=>`<option value="${i}" ${i===sel?"selected":""}>${r}</option>`).join(""); }
+async function loadArtworks(){
+  const d=await api("/admin/api/artworks");
+  $("newArtGrid").innerHTML=d.artworks.map(a=>`<div class="art">
+    <img src="${API}/art/${a.id}" alt="">
+    <label>Judul</label><input id="na-t-${a.id}" value="${esc(a.title)}">
+    <label>Deskripsi</label><input id="na-d-${a.id}" value="${esc(a.description||"")}">
+    <label>Ruangan</label><select id="na-r-${a.id}">${roomOptions(a.room)}</select>
+    <div class="row"><input id="na-s-${a.id}" type="number" value="${a.sort}" title="Urutan">
+    <label style="margin:0"><input type="checkbox" id="na-h-${a.id}" ${a.hidden?"checked":""} style="width:auto;min-height:auto"> Sembunyi</label></div>
+    <div class="row"><button class="btn primary" data-savenew="${a.id}">Simpan</button>
+    <button class="btn danger" data-delnew="${a.id}">Hapus</button></div></div>`).join("")
+    ||'<p class="note">Belum ada art baru. Tambah lewat tab Tambah Art.</p>';
+  const meta=Object.fromEntries(d.meta.map(m=>[m.painting_id,m]));
+  $("origGrid").innerHTML=ORIG.map(p=>{ const m=meta[p.id]||{}; return `<div class="art">
+    <img src="../assets/paintings/wall/${p.id}.webp" alt="Lukisan No. ${p.id}" loading="lazy">
+    <label>Judul (kosong = No. ${p.id})</label><input id="o-t-${p.id}" value="${esc(m.title||"")}">
+    <label>Deskripsi</label><input id="o-d-${p.id}" value="${esc(m.description||"")}">
+    <label>Ruangan</label><select id="o-r-${p.id}">${roomOptions(m.room??p.room)}</select>
+    <div class="row"><input id="o-s-${p.id}" type="number" value="${m.sort??""}" placeholder="Urutan" title="Urutan">
+    <label style="margin:0"><input type="checkbox" id="o-h-${p.id}" ${m.hidden?"checked":""} style="width:auto;min-height:auto"> Sembunyi</label></div>
+    <div class="row"><button class="btn primary" data-saveorig="${p.id}">Simpan</button></div></div>`; }).join("");
+}
+window.saveNewArt=async(id)=>{ await api("/admin/api/artworks/"+id,{method:"PUT",body:JSON.stringify({
+  title:$("na-t-"+id).value,description:$("na-d-"+id).value,room:Number($("na-r-"+id).value),
+  sort:Number($("na-s-"+id).value)||0,hidden:$("na-h-"+id).checked})}); toast("Art disimpan"); };
+window.delNewArt=async(id)=>{ if(!confirm("Hapus art ini selamanya?"))return;
+  await api("/admin/api/artworks/"+id,{method:"DELETE"}); toast("Art dihapus"); loadArtworks(); };
+window.saveOrig=async(id)=>{ const s=$("o-s-"+id).value; await api("/admin/api/meta",{method:"PUT",body:JSON.stringify({
+  painting_id:id,title:$("o-t-"+id).value,description:$("o-d-"+id).value,room:Number($("o-r-"+id).value),
+  sort:s===""?null:Number(s),hidden:$("o-h-"+id).checked})}); toast("Lukisan No. "+id+" disimpan"); };
+
+$("artRoom").innerHTML=roomOptions(0);
+let artData=null;
+$("artFile").onchange=()=>{ const f=$("artFile").files[0]; if(!f)return;
+  const img=new Image(); img.onload=()=>{ const scale=Math.min(1,1200/Math.max(img.width,img.height));
+    const c=document.createElement("canvas"); c.width=Math.round(img.width*scale); c.height=Math.round(img.height*scale);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    const url=c.toDataURL("image/jpeg",0.82);
+    artData={base64:url.split(",")[1],aspect:img.width/img.height};
+    $("artPreview").src=url; $("artPreview").classList.remove("hidden"); };
+  img.src=URL.createObjectURL(f); };
+$("artUpload").onclick=async()=>{ if(!artData)return toast("Pilih gambar dulu");
+  if(!$("artTitle").value.trim())return toast("Judul wajib diisi");
+  try{ await api("/admin/api/artworks",{method:"POST",body:JSON.stringify({
+    title:$("artTitle").value,description:$("artDesc").value,room:Number($("artRoom").value),
+    aspect:artData.aspect,mime:"image/jpeg",imageBase64:artData.base64})});
+    toast("Art baru tampil di galeri"); artData=null; $("artTitle").value=""; $("artDesc").value="";
+    $("artPreview").classList.add("hidden"); loadArtworks();
+  }catch(e){ toast("Gagal: "+e.message); } };
+
+$("announceBtn").onclick=async()=>{ const text=$("announceText").value.trim(); if(!text)return;
+  const d=await api("/admin/api/announce",{method:"POST",body:JSON.stringify({text})});
+  toast("Pengumuman terkirim ke "+d.online+" pengunjung"); $("announceText").value=""; };
+$("closedSave").onclick=async()=>{ await api("/admin/api/settings",{method:"PUT",body:JSON.stringify({
+  closed:{closed:$("closedCheck").checked,message:$("closedMsg").value}})}); toast("Mode tutup disimpan"); };
+$("blockedSave").onclick=async()=>{ await api("/admin/api/settings",{method:"PUT",body:JSON.stringify({
+  blocked:$("blockedWords").value.split("\n")})}); toast("Kata blokir disimpan"); };
+$("exportVisits").onclick=()=>downloadCsv("kunjungan-carti.csv",
+  [["nama","karakter","masuk","keluar","durasi_detik"],...visitsCache.map(v=>[v.name,v.character,new Date(v.joined_at).toISOString(),v.left_at?new Date(v.left_at).toISOString():"",v.left_at?Math.round((v.left_at-v.joined_at)/1000):""])]);
+$("exportChats").onclick=()=>downloadCsv("chat-carti.csv",
+  [["nama","pesan","waktu"],...chatsCache.map(c=>[c.name,c.text,new Date(c.ts).toISOString()])]);
+$("loginBtn").onclick=()=>{ location.href=API+"/admin/auth/login"; };
+$("logoutBtn").onclick=async()=>{ await api("/admin/auth/logout",{method:"POST"}).catch(()=>{}); location.reload(); };
+
+document.addEventListener("click",(e)=>{ const b=e.target.closest("[data-kick],[data-delchat],[data-savenew],[data-delnew],[data-saveorig]"); if(!b)return;
+  if(b.dataset.kick) kick(b.dataset.kick,b.dataset.name);
+  else if(b.dataset.delchat) delChat(Number(b.dataset.delchat));
+  else if(b.dataset.savenew) saveNewArt(Number(b.dataset.savenew));
+  else if(b.dataset.delnew) delNewArt(Number(b.dataset.delnew));
+  else if(b.dataset.saveorig) saveOrig(b.dataset.saveorig); });
+const loaders={ringkasan:loadOverview,kunjungan:loadVisits,chat:loadChats,lukisan:loadArtworks};
+$("tabs").addEventListener("click",(e)=>{ const b=e.target.closest("button"); if(!b)return;
+  document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active",x===b));
+  ["ringkasan","kunjungan","chat","lukisan","tambah","atur"].forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==b.dataset.tab));
+  if(loaders[b.dataset.tab]) loaders[b.dataset.tab]().catch(err=>toast(err.message)); });
+
+(async()=>{ try{ const s=await api("/admin/auth/status");
+  if(s.loggedIn){ $("appView").classList.remove("hidden"); loadOverview(); }
+  else{ $("loginView").classList.remove("hidden");
+    if(!s.configured){ $("loginBtn").disabled=true;
+      $("loginNote").textContent="Login Google belum dikonfigurasi di server. Selesaikan langkah OAuth client dulu, setelah itu tombol ini aktif dan hanya akun pemilik yang bisa masuk."; } }
+}catch(e){ $("loginView").classList.remove("hidden"); $("loginNote").textContent="Server admin tidak terjangkau: "+e.message; } })();
+</script>
+</body>
+</html>
