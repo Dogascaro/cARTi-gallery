@@ -4,7 +4,7 @@
 
 Galeri seni 3D di browser (Three.js): 46 lukisan neo-ekspresionis dalam satu gedung berisi lobby dan 5 ruangan, suasana malam dengan atap rusak berlubang, debu, kabut lantai, dan spotlight per lukisan. Pilih karakter (Ucup, Zara Torres, atau Barnaby Polglase), jalan dengan joystick bebas / WASD, drag untuk memutar kamera, tap lukisan untuk fokus, tap lagi atau tap papan labelnya untuk membuka katalog.
 
-**Live:** https://carti-gallery-wheat.vercel.app
+**Live:** https://c-art-i.vercel.app
 
 ## Multiplayer
 
