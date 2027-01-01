@@ -52,11 +52,17 @@ button{font:inherit;cursor:pointer;color:inherit}
 #soundBtn[aria-pressed="false"]{color:var(--ink-dim)}
 #radialBtn{position:relative;background:var(--ink);color:#171410;border-color:var(--ink);min-width:112px;justify-content:center}
 /* --- Chip fokus lukisan --- */
-#focusChip{position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateY(10px);display:flex;align-items:center;gap:6px;background:rgba(18,16,14,.8);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:20px;padding:6px 6px 6px 14px;box-shadow:0 14px 36px rgba(0,0,0,.45);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease-out,transform .25s ease-out,visibility .25s;max-width:min(400px,calc(100vw - 210px))}
+#focusChip{position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateY(10px);display:flex;align-items:center;gap:6px;background:rgba(18,16,14,.8);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:20px;padding:6px 6px 6px 14px;box-shadow:0 14px 36px rgba(0,0,0,.45);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease-out,transform .25s ease-out,visibility .25s;max-width:min(560px,calc(100vw - 180px))}
 #focusChip.show{opacity:1;visibility:visible;transform:translateY(0);pointer-events:auto}
 #focusChipText{font-size:14px;font-weight:700;line-height:1.3;white-space:nowrap;min-width:0}
 #focusChipText small{display:block;font-size:12px;font-weight:600;color:var(--accent);line-height:1.3;margin-top:1px}
 #focusOpenBtn{background:var(--ink);color:#171410;border:0;border-radius:999px;padding:10px 16px;min-height:44px;font-size:13.5px;font-weight:700;flex:none}
+.chipSocial{display:flex;gap:5px;flex:none}
+.chipSocial button{display:inline-flex;align-items:center;gap:4px;min-width:44px;min-height:44px;justify-content:center;border-radius:999px;border:1px solid var(--line);background:rgba(244,241,234,.08);color:var(--ink);font-size:12.5px;font-weight:700;padding:6px 9px;font-variant-numeric:tabular-nums}
+.chipSocial button svg{width:16px;height:16px;flex:none}
+.chipSocial button.on{background:#c1271b;border-color:#c1271b;color:#fff}
+.chipSocial button.saved{background:var(--ink);color:#171410;border-color:var(--ink)}
+.chipSocial button:active{transform:scale(.94)}
 #focusCloseBtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(244,241,234,.08);color:var(--ink);font-size:20px;line-height:1;flex:none}
 #focusOpenBtn:active,#focusCloseBtn:active{transform:scale(.96)}
 /* --- Sheet denah gedung --- */
@@ -140,6 +146,12 @@ button{font:inherit;cursor:pointer;color:inherit}
 .charSlide img{width:100%;height:100%;object-fit:cover;object-position:center 18%;display:block;pointer-events:none;outline:1px solid oklch(1 0 0/.1);outline-offset:-1px}
 .charSlide.contain img{object-fit:contain;object-position:center;padding:14px}
 .charSlide.active{opacity:1;transform:scale(1);box-shadow:0 18px 40px rgba(0,0,0,.45),0 3px 10px rgba(0,0,0,.35)}
+#charPreview{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:56%;height:calc(100% - 24px);z-index:1;border-radius:20px;touch-action:none;cursor:grab;opacity:0;transition:opacity .35s ease-out}
+#charPreview:active{cursor:grabbing}
+#charViewport.previewReady #charPreview{opacity:1}
+#charViewport.previewReady .charSlide.active img{opacity:0}
+#charPreviewHint{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:2;pointer-events:none;background:rgba(18,16,14,.66);backdrop-filter:blur(8px);border:1px solid rgba(244,241,234,.18);color:rgba(244,241,234,.92);font-size:11.5px;font-weight:600;border-radius:999px;padding:5px 11px;white-space:nowrap;opacity:0;transition:opacity .3s ease-out}
+#charViewport.previewReady #charPreviewHint{opacity:1}
 .charArrow{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:48px;height:48px;border-radius:50%;border:1px solid rgba(244,241,234,.22);background:rgba(18,16,14,.72);backdrop-filter:blur(8px);color:#f4f1ea;display:grid;place-items:center;padding:0}
 .charArrow svg{width:22px;height:22px}
 #charPrev{left:2px}#charNext{right:2px}
@@ -251,7 +263,7 @@ button:focus-visible{outline:2px solid #e0a458;outline-offset:2px}
  #actionButtons{right:calc(12px + env(safe-area-inset-right));bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));gap:8px}
  #actionButtons button{padding:10px 16px;font-size:13.5px;min-height:46px}
  #radialBtn{min-width:96px}
- #focusChip{left:calc(10px + env(safe-area-inset-left));bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));padding-left:12px;max-width:calc(100vw - 142px)}
+ #focusChip{left:calc(10px + env(safe-area-inset-left));bottom:calc(74px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));padding-left:12px;max-width:calc(100vw - 20px)}
  #focusChipText{flex:1;min-width:0;font-size:13px;line-height:1.3}
  #focusOpenBtn{padding:9px 12px;font-size:12.5px}
  #focusCloseBtn{width:40px;height:40px}
@@ -265,7 +277,7 @@ button:focus-visible{outline:2px solid #e0a458;outline-offset:2px}
  #detailImg{max-height:calc(100dvh - 286px)}
  .detailNav{gap:7px}
  .detailNav button{padding:10px 14px;font-size:13px;min-height:46px}
- .entryCard{padding:18px;border-radius:22px}.charSlide{flex-basis:64%;height:clamp(168px,24dvh,214px)}#entry h1{font-size:40px}.entryQuote{margin-top:12px}.entryQuote p{font-size:19px}#charSelect{margin-top:14px}#charMeta{min-height:46px}#nameBox{margin-top:10px}#loadBox{margin-top:10px}.entryButtons{margin-top:10px}
+ .entryCard{padding:18px;border-radius:22px}.charSlide{flex-basis:64%;height:clamp(168px,24dvh,214px)}#charPreview{width:64%}#entry h1{font-size:40px}.entryQuote{margin-top:12px}.entryQuote p{font-size:19px}#charSelect{margin-top:14px}#charMeta{min-height:46px}#nameBox{margin-top:10px}#loadBox{margin-top:10px}.entryButtons{margin-top:10px}
 }
 @media (hover:hover){
  #actionButtons button:hover,.detailNav button:hover{border-color:rgba(244,241,234,.42)}
@@ -301,6 +313,11 @@ button:focus-visible{outline:2px solid #e0a458;outline-offset:2px}
   <div id="joystick" aria-hidden="true"><div id="stick"></div></div>
   <div id="focusChip" role="group" aria-label="Lukisan terpilih">
     <div id="focusChipText">Lukisan<small>Ruang</small></div>
+    <div class="chipSocial" role="group" aria-label="Love, simpan, share lukisan ini">
+      <button id="chipLoveBtn" type="button" aria-pressed="false" aria-label="Love lukisan ini"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12.6 12 20l-7.5-7.4A5 5 0 1 1 12 6.2a5 5 0 1 1 7.5 6.4Z"/></svg><span id="chipLoveCount">0</span></button>
+      <button id="chipSaveBtn" type="button" aria-pressed="false" aria-label="Simpan lukisan ini"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21Z"/></svg></button>
+      <button id="chipShareBtn" type="button" aria-label="Share lukisan ini"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="m8.7 10.7 6.6-3.4M8.7 13.3l6.6 3.4"/></svg><span id="chipShareCount">0</span></button>
+    </div>
     <button id="focusOpenBtn" type="button" aria-label="Buka katalog lukisan ini">Katalog</button>
     <button id="focusCloseBtn" type="button" aria-label="Tutup fokus lukisan">×</button>
   </div>
@@ -387,6 +404,8 @@ button:focus-visible{outline:2px solid #e0a458;outline-offset:2px}
       <h2>Pilih karakter</h2>
       <div id="charViewport" tabindex="0" role="group" aria-label="Pilih karakter, geser kiri atau kanan">
         <div id="charTrack"></div>
+        <canvas id="charPreview" aria-label="Preview karakter 3D, drag buat memutar, klik buat wave"></canvas>
+        <div id="charPreviewHint">Drag buat putar · klik buat wave</div>
         <button id="charPrev" class="charArrow" type="button" aria-label="Karakter sebelumnya">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>
         </button>
@@ -1108,7 +1127,20 @@ async function postSocial(painting, kind, on) {
     if (res.ok) { const d = await res.json(); if (d.counts) socialCounts[painting] = d.counts; }
   } catch (e) { /* offline: pilihan lokal tetap tersimpan */ }
 }
+function refreshChipSocial() {
+  const p = (typeof focusedPainting !== 'undefined') ? focusedPainting : null;
+  if (!p || !$('chipLoveBtn')) return;
+  const c = countsFor(p.id);
+  $('chipLoveCount').textContent = c.love;
+  $('chipShareCount').textContent = c.share;
+  const loved = lovedSet.has(String(p.id)), saved = savedSet.has(String(p.id));
+  $('chipLoveBtn').classList.toggle('on', loved);
+  $('chipLoveBtn').setAttribute('aria-pressed', String(loved));
+  $('chipSaveBtn').classList.toggle('saved', saved);
+  $('chipSaveBtn').setAttribute('aria-pressed', String(saved));
+}
 function refreshDetailSocial() {
+  refreshChipSocial();
   const p = paintings[detailIndex]; if (!p) return;
   const c = countsFor(p.id);
   $('loveCount').textContent = c.love;
@@ -1271,25 +1303,25 @@ function openDetail(i, fromWorld = false) {
 }
 $('prevBtn').onclick = () => openDetail(detailIndex - 1, detailFromWorld);
 $('nextBtn').onclick = () => openDetail(detailIndex + 1, detailFromWorld);
-$('loveBtn').onclick = async () => {
-  const p = paintings[detailIndex]; if (!p) return;
+async function toggleLove(p) {
+  if (!p) return;
   const id = String(p.id), on = !lovedSet.has(id);
   if (on) lovedSet.add(id); else lovedSet.delete(id);
   persistSet('carti_loved', lovedSet);
   const c = countsFor(id); socialCounts[id] = { ...c, love: Math.max(0, c.love + (on ? 1 : -1)) };
   refreshDetailSocial(); buildCatalog();
   await postSocial(id, 'love', on); refreshDetailSocial();
-};
-$('saveBtn').onclick = async () => {
-  const p = paintings[detailIndex]; if (!p) return;
+}
+async function toggleSave(p) {
+  if (!p) return;
   const id = String(p.id), on = !savedSet.has(id);
   if (on) savedSet.add(id); else savedSet.delete(id);
   persistSet('carti_saved', savedSet);
   refreshDetailSocial(); buildCatalog();
   await postSocial(id, 'save', on); refreshDetailSocial();
-};
-$('shareBtn').onclick = async () => {
-  const p = paintings[detailIndex]; if (!p) return;
+}
+async function sharePainting(p) {
+  if (!p) return;
   const url = location.origin + location.pathname + '?lukisan=' + encodeURIComponent(p.id);
   const title = (p.title || ('Lukisan No. ' + p.id)) + ' — C[art]i Gallery';
   let shared = false;
@@ -1298,7 +1330,7 @@ $('shareBtn').onclick = async () => {
     catch (e) { if (e && e.name === 'AbortError') return; }
   }
   if (!shared) {
-    try { await navigator.clipboard.writeText(url); shared = true; $('shareBtn').lastChild.textContent = 'Tautan disalin'; setTimeout(refreshDetailSocial, 1800); }
+    try { await navigator.clipboard.writeText(url); shared = true; showRoomToast('Tautan lukisan disalin'); }
     catch (e) { prompt('Salin tautan lukisan ini:', url); shared = true; }
   }
   if (shared) {
@@ -1306,7 +1338,13 @@ $('shareBtn').onclick = async () => {
     refreshDetailSocial();
     await postSocial(String(p.id), 'share', true); refreshDetailSocial();
   }
-};
+}
+$('loveBtn').onclick = () => toggleLove(paintings[detailIndex]);
+$('saveBtn').onclick = () => toggleSave(paintings[detailIndex]);
+$('shareBtn').onclick = () => sharePainting(paintings[detailIndex]);
+$('chipLoveBtn').onclick = () => toggleLove(focusedPainting);
+$('chipSaveBtn').onclick = () => toggleSave(focusedPainting);
+$('chipShareBtn').onclick = () => sharePainting(focusedPainting);
 $('focusBtn').onclick = () => { $('detail').classList.add('hidden'); $('catalog').classList.add('hidden'); detailFromWorld = false; camReturn = null; camHold = null; clearPaintingFocus(); focusPainting(paintings[detailIndex], true); };
 $('detailCatalogBtn').onclick = () => {
   const p = paintings[detailIndex];
@@ -1335,6 +1373,7 @@ function clearPaintingFocus() {
 }
 function showFocusChip(p) {
   $('focusChipText').innerHTML = `${p.title || ('Lukisan ' + p.id)}<small>Ruang ${p.room + 1}</small>`;
+  refreshChipSocial();
   $('hint').classList.add('faded');
   $('focusChip').classList.add('show');
 }
@@ -1449,6 +1488,7 @@ function selectCharacter(i, animate = true) {
   $('charDesc').textContent = selectedCharacter.desc;
   $('enterBtn').textContent = `Masuk sebagai ${selectedCharacter.name}`;
   layoutCharCarousel(0, animate);
+  if (typeof previewShow === 'function') previewShow(selectedCharacter);
 }
 function buildCharSelect() {
   const track = $('charTrack'), dots = $('charDots');
@@ -1518,11 +1558,206 @@ if (params.has('char')) {
   const found = CHARACTERS.find(c => c.id === params.get('char'));
   if (found) { selectedCharacter = found; player.character = found.id; player.name = found.name; }
 }
+
+// ---------- Preview karakter menu awal: GLB asli, bernafas, drag putar, klik wave ----------
+// Renderer kecil terpisah, hanya karakter terpilih yang dirender, ~30fps,
+// berhenti total saat masuk galeri. Portrait tetap tampil selama GLB dimuat.
+const preview = { renderer: null, scene: null, camera: null, cache: new Map(),
+  current: null, raf: 0, last: 0, rotY: 0, vel: 0, drag: null, waveUntil: 0,
+  clipsPromise: null, token: 0 };
+function previewExternalClips() {
+  if (!preview.clipsPromise) {
+    preview.clipsPromise = Promise.all(
+      [['idle', 'assets/character/anim-idle.glb'], ['wave', 'assets/character/anim-wave.glb']]
+      .map(async ([nm, file]) => {
+        try {
+          const ag = await new THREE.GLTFLoader().loadAsync(file);
+          return (ag.animations || []).map(clip => { clip.name = nm; return clip; });
+        } catch (e) { return []; }
+      })).then(list => list.flat());
+  }
+  return preview.clipsPromise;
+}
+function previewInit() {
+  if (preview.renderer || typeof THREE === 'undefined' || !THREE.GLTFLoader) return !!preview.renderer;
+  try {
+    const canvas = $('charPreview');
+    preview.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    preview.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+    preview.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    preview.scene = new THREE.Scene();
+    preview.camera = new THREE.PerspectiveCamera(32, 1, .1, 30);
+    preview.scene.add(new THREE.HemisphereLight(0xfff2dd, 0x2a1c10, 1.15));
+    const key = new THREE.DirectionalLight(0xffe3b0, 2.2); key.position.set(2.2, 3.4, 3); preview.scene.add(key);
+    const rim = new THREE.DirectionalLight(0x8fb4ff, 1.1); rim.position.set(-2.6, 2, -2.4); preview.scene.add(rim);
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(.52, 32),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .34, depthWrite: false }));
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = .012; shadow.scale.y = .55;
+    preview.scene.add(shadow);
+    // Drag di preview = putar karakter (bukan swipe carousel); klik = wave.
+    canvas.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      preview.drag = { id: e.pointerId, x: e.clientX, moved: false };
+      preview.vel = 0;
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!preview.drag || e.pointerId !== preview.drag.id) return;
+      const dx = e.clientX - preview.drag.x;
+      if (Math.abs(dx) > 2) preview.drag.moved = true;
+      preview.rotY += dx * .014;
+      preview.vel = dx * .014;
+      preview.drag.x = e.clientX;
+    });
+    const endDrag = (e) => {
+      if (!preview.drag || e.pointerId !== preview.drag.id) return;
+      const wasDrag = preview.drag.moved;
+      preview.drag = null;
+      if (!wasDrag) previewWave();
+    };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', () => { preview.drag = null; });
+    return true;
+  } catch (e) { console.warn('Preview karakter tidak jalan, portrait tetap', e); return false; }
+}
+function previewWave() {
+  const cur = preview.current; if (!cur || !cur.actions.wave) return;
+  const wave = cur.actions.wave;
+  wave.reset().setLoop(THREE.LoopOnce, 1); wave.clampWhenFinished = true;
+  wave.setEffectiveWeight(1).fadeIn(.16).play();
+  if (cur.actions.idle) cur.actions.idle.fadeOut(.16);
+  preview.waveUntil = performance.now() + (wave.getClip().duration * 1000 || 1600);
+}
+async function previewLoad(ch) {
+  if (preview.cache.has(ch.id)) return preview.cache.get(ch.id);
+  const loader = new THREE.GLTFLoader();
+  const [gltf, extClips] = await Promise.all([
+    loader.loadAsync(ch.file),
+    ch.embeddedAnims ? Promise.resolve([]) : previewExternalClips(),
+  ]);
+  const model = gltf.scene;
+  const bbox = new THREE.Box3().setFromObject(model);
+  const size = bbox.getSize(new THREE.Vector3());
+  const centre = bbox.getCenter(new THREE.Vector3());
+  model.position.set(-centre.x, -bbox.min.y, -centre.z);
+  model.traverse(o => {
+    if (o.isMesh) {
+      o.frustumCulled = false;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach(m => {
+        if (!m) return;
+        m.side = THREE.DoubleSide;
+        if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
+        if (ch.id === 'ucup' && !m.map) {
+          new THREE.TextureLoader().load('assets/character/ucup-basecolor.jpg', (tex) => {
+            tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace;
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            m.map = tex; m.needsUpdate = true;
+          });
+        }
+      });
+    }
+  });
+  const root = new THREE.Group(); root.add(model);
+  const baseScale = ch.height / Math.max(size.y, .001);
+  root.scale.setScalar(baseScale);
+  const mixer = new THREE.AnimationMixer(model);
+  const actions = {};
+  const clips = ch.embeddedAnims ? (gltf.animations || []) : extClips;
+  clips.forEach(clip => {
+    const key = clip.name.toLowerCase();
+    if (!['idle', 'wave'].includes(key) || actions[key]) return;
+    actions[key] = mixer.clipAction(clip);
+  });
+  const entry = { ch, root, mixer, actions, baseScale };
+  preview.cache.set(ch.id, entry);
+  return entry;
+}
+async function previewShow(ch) {
+  if (!previewInit()) return;
+  const token = ++preview.token;
+  $('charViewport').classList.remove('previewReady');
+  try {
+    const entry = await previewLoad(ch);
+    if (token !== preview.token || entered) return; // sudah ganti karakter/masuk
+    if (preview.current && preview.current !== entry) preview.scene.remove(preview.current.root);
+    preview.current = entry;
+    preview.rotY = 0; preview.vel = 0; preview.waveUntil = 0;
+    if (entry.root.parent !== preview.scene) preview.scene.add(entry.root);
+    Object.values(entry.actions).forEach(a => a.stop());
+    if (entry.actions.idle) entry.actions.idle.reset().setEffectiveWeight(1).play();
+    $('charViewport').classList.add('previewReady');
+    previewStart();
+  } catch (e) { console.warn('GLB preview gagal, portrait tetap', e); }
+}
+function previewStart() {
+  if (preview.raf) return;
+  preview.last = performance.now();
+  const step = (now) => {
+    preview.raf = requestAnimationFrame(step);
+    if (entered || document.hidden || $('entry').classList.contains('hidden')) { previewStop(); return; }
+    const dtMs = now - preview.last;
+    if (dtMs < 32) return; // ~30fps, ringan di HP
+    const dt = Math.min(.05, dtMs / 1000);
+    preview.last = now;
+    const cur = preview.current; if (!cur) return;
+    const canvas = $('charPreview');
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    const pr = preview.renderer.getPixelRatio();
+    if (canvas.width !== Math.round(w * pr) || canvas.height !== Math.round(h * pr)) {
+      preview.renderer.setSize(w, h, false);
+      preview.camera.aspect = w / h; preview.camera.updateProjectionMatrix();
+    }
+    if (!preview.drag) { preview.rotY += preview.vel; preview.vel *= .92; }
+    // Berdenyut seolah bernafas: bob halus + skala dada naik-turun pelan,
+    // di atas clip idle aslinya.
+    const t = now / 1000;
+    const breath = Math.sin(t * 1.7);
+    cur.root.rotation.y = preview.rotY + Math.sin(t * .6) * .045;
+    cur.root.position.y = breath * .014;
+    const bs = cur.baseScale;
+    cur.root.scale.set(bs * (1 - breath * .004), bs * (1 + breath * .007), bs * (1 - breath * .004));
+    if (preview.waveUntil && now > preview.waveUntil) {
+      preview.waveUntil = 0;
+      if (cur.actions.idle) cur.actions.idle.reset().setEffectiveWeight(1).fadeIn(.25).play();
+      if (cur.actions.wave) cur.actions.wave.fadeOut(.25);
+    }
+    cur.mixer.update(dt);
+    const H = cur.ch.height;
+    preview.camera.position.set(0, H * .58, H * 2.05);
+    preview.camera.lookAt(0, H * .47, 0);
+    preview.renderer.render(preview.scene, preview.camera);
+  };
+  preview.raf = requestAnimationFrame(step);
+}
+function previewStop() {
+  if (preview.raf) cancelAnimationFrame(preview.raf);
+  preview.raf = 0;
+}
+// Masuk galeri: konteks WebGL preview dilepas total supaya HP hanya
+// menjalankan satu renderer (galeri). Balik ke menu awal, preview dibuat
+// ulang dan model dari cache di-upload ulang otomatis oleh Three.js.
+function previewDispose() {
+  previewStop();
+  preview.token++;
+  if (preview.renderer) {
+    try {
+      preview.renderer.dispose();
+      const ext = preview.renderer.getContext().getExtension('WEBGL_lose_context');
+      if (ext) ext.loseContext();
+    } catch (e) {}
+    preview.renderer = null; preview.scene = null; preview.camera = null;
+  }
+  $('charViewport').classList.remove('previewReady');
+}
+
 buildCharSelect();
 let entered = false;
 $('enterBtn').onclick = enterGallery;
 function enterGallery() {
   entered = true;
+  if (typeof previewDispose === 'function') previewDispose();
   presence.prepareJoin(); // nama buatan user dari menu awal + simpan
   // Spawn lobby sedikit menyebar supaya pemain yang masuk bareng tidak
   // bertumpuk persis di titik yang sama.
@@ -2581,28 +2816,157 @@ function labelTexture(p) {
   return t;
 }
 
-function textTexture(lines, { w = 1024, h = 256, bg = '#f3ead8', fg = '#14100b', accent = '#c1271b', align = 'center' } = {}) {
+function textTexture(lines, { w = 1024, h = 256, bg = '#f3ead8', fg = '#14100b', accent = '#c1271b', align = 'center', seed = 7 } = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d');
+  const rnd = seededRandom(seed * 7919 + 13);
+  // Kertas banner kusut: dasar krem tidak rata, noda, lipatan, cipratan.
   g.fillStyle = bg; g.fillRect(0, 0, w, h);
-  g.strokeStyle = accent; g.lineWidth = 10; g.strokeRect(8, 8, w - 16, h - 16);
-  g.textAlign = align; g.textBaseline = 'middle';
-  const x = align === 'center' ? w / 2 : 48;
+  for (let i = 0; i < 90; i++) {
+    g.fillStyle = `rgba(${120 + rnd() * 70 | 0},${88 + rnd() * 45 | 0},40,${.03 + rnd() * .08})`;
+    g.beginPath();
+    g.ellipse(rnd() * w, rnd() * h, 20 + rnd() * 150, 8 + rnd() * 46, rnd() * 3, 0, 7);
+    g.fill();
+  }
+  // Bayangan lipatan kusut: pita gelap-terang miring + garis crease tajam.
+  for (let i = 0; i < 9; i++) {
+    const x0 = rnd() * w, tilt = (rnd() - .5) * h * .9, bw = 26 + rnd() * 90;
+    const grad = g.createLinearGradient(x0, 0, x0 + bw, 0);
+    grad.addColorStop(0, 'rgba(60,40,16,0)');
+    grad.addColorStop(.45, `rgba(60,40,16,${.10 + rnd() * .14})`);
+    grad.addColorStop(.55, `rgba(255,250,235,${.10 + rnd() * .16})`);
+    grad.addColorStop(1, 'rgba(60,40,16,0)');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.moveTo(x0, -10); g.lineTo(x0 + bw, -10);
+    g.lineTo(x0 + bw + tilt, h + 10); g.lineTo(x0 + tilt, h + 10);
+    g.closePath(); g.fill();
+    g.strokeStyle = `rgba(70,48,20,${.18 + rnd() * .22})`;
+    g.lineWidth = 1.4 + rnd() * 2;
+    g.beginPath(); g.moveTo(x0 + bw / 2, -6); g.lineTo(x0 + bw / 2 + tilt, h + 6); g.stroke();
+  }
+  // Cipratan + coretan liar di pinggir, selaras ruangan neo-ekspresionis.
+  const splat = ['#c1271b', '#1d4e9e', '#14100b', '#d9a441'];
+  for (let i = 0; i < 130; i++) {
+    g.fillStyle = splat[(rnd() * splat.length) | 0];
+    g.globalAlpha = .12 + rnd() * .4;
+    g.beginPath(); g.arc(rnd() * w, rnd() * h, .8 + rnd() * 3.4, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
+  g.lineCap = 'round';
+  for (let i = 0; i < 7; i++) {
+    g.strokeStyle = splat[(rnd() * splat.length) | 0];
+    g.globalAlpha = .35 + rnd() * .35; g.lineWidth = 2.5 + rnd() * 4;
+    const x = rnd() < .5 ? rnd() * 90 : w - rnd() * 90, y = rnd() * h;
+    g.beginPath(); g.moveTo(x, y);
+    g.lineTo(x + (rnd() - .5) * 90, y + (rnd() - .5) * 60);
+    g.lineTo(x + (rnd() - .5) * 90, y + (rnd() - .5) * 60);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  // Bingkai coretan tangan: garis bergelombang, tidak lurus penggaris.
+  const wobbleRect = (inset, lw, alpha) => {
+    g.strokeStyle = accent; g.globalAlpha = alpha; g.lineWidth = lw;
+    g.beginPath();
+    const pts = [];
+    for (let x = inset; x <= w - inset; x += 46) pts.push([x, inset + (rnd() - .5) * 7]);
+    for (let y = inset; y <= h - inset; y += 34) pts.push([w - inset + (rnd() - .5) * 7, y]);
+    for (let x = w - inset; x >= inset; x -= 46) pts.push([x, h - inset + (rnd() - .5) * 7]);
+    for (let y = h - inset; y >= inset; y -= 34) pts.push([inset + (rnd() - .5) * 7, y]);
+    pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+    g.closePath(); g.stroke(); g.globalAlpha = 1;
+  };
+  wobbleRect(11, 9, .92);
+  wobbleRect(24, 2.6, .45);
+  // Tulisan coretan kanvas tak beraturan: tiap huruf digambar sendiri —
+  // ukuran, baseline, rotasi, dan kemiringan beda-beda, sebagian bengkok
+  // cacat (skala gepeng/seret + goresan dobel), tetap terbaca.
+  g.textBaseline = 'middle';
+  const drawScribbleLine = (ln, cy) => {
+    const base = ln.size || 64;
+    const maxW = w - 120;
+    g.font = `${base}px "Permanent Marker", cursive`;
+    const chars = [...ln.text];
+    const widths = chars.map(ch => ch === ' ' ? base * .34 : g.measureText(ch).width * 1.02);
+    const total = widths.reduce((a, b) => a + b, 0);
+    const fit = Math.min(1, maxW / Math.max(1, total));
+    let x = align === 'center' ? (w - total * fit) / 2 : 56;
+    chars.forEach((ch, i) => {
+      const cw = widths[i] * fit;
+      if (ch !== ' ') {
+        const sizeF = (.84 + rnd() * .34) * fit;
+        const size = base * sizeF;
+        g.save();
+        g.translate(x + cw / 2, cy + (rnd() - .5) * base * .17);
+        g.rotate((rnd() - .5) * .17);
+        // Huruf cacat: sebagian digepengkan/diseret miring tak beraturan.
+        const deform = rnd();
+        if (deform < .16) g.transform(1, (rnd() - .5) * .34, (rnd() - .5) * .22, .78 + rnd() * .2, 0, 0);
+        else if (deform < .3) g.transform(.8 + rnd() * .18, (rnd() - .5) * .2, 0, 1.06 + rnd() * .2, 0, 0);
+        else g.transform(1, 0, (rnd() - .5) * .14, 1, 0, 0);
+        g.font = `${size}px "Permanent Marker", cursive`;
+        g.textAlign = 'center';
+        g.fillStyle = ln.color || fg;
+        g.globalAlpha = .88 + rnd() * .12;
+        g.fillText(ch, 0, 0);
+        // Goresan dobel kasar pada sebagian huruf, seperti spidol diseret ulang.
+        if (rnd() < .3) {
+          g.globalAlpha = .32;
+          g.fillText(ch, (rnd() - .5) * 5, (rnd() - .5) * 5);
+        }
+        g.restore();
+      }
+      x += cw;
+    });
+    g.globalAlpha = 1;
+  };
   lines.forEach((ln, i) => {
-    g.fillStyle = ln.color || fg;
-    g.font = `${ln.size || 64}px "Permanent Marker", cursive`;
-    g.fillText(ln.text, x, h * (i + .5) / lines.length + (ln.dy || 0), w - 90);
+    drawScribbleLine(ln, h * (i + .5) / lines.length + (ln.dy || 0));
   });
+  // Noda air + sobek sudut kecil di atas tulisan, tipis saja.
+  for (let i = 0; i < 5; i++) {
+    g.strokeStyle = `rgba(120,84,36,${.12 + rnd() * .14})`;
+    g.lineWidth = 2 + rnd() * 3;
+    g.beginPath();
+    g.ellipse(rnd() * w, rnd() * h, 26 + rnd() * 70, 14 + rnd() * 34, rnd() * 3, 0, 7);
+    g.stroke();
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   return t;
 }
 function signPlane(lines, w, h, opts = {}) {
-  // MeshBasic tidak kena cahaya: warna dikalikan redup supaya papan tidak
-  // menyala sendiri di ruangan dramatis, teks tetap terbaca.
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
-    new THREE.MeshBasicMaterial({ map: textTexture(lines, opts), color: 0xa89c84 }));
+  // Banner kain/kertas kusut kacau: geometri bergelombang dengan lipatan
+  // dan sudut melengkung terangkat dari dinding, bukan papan datar.
+  const geo = new THREE.PlaneGeometry(w, h, 56, 20);
+  const rnd = seededRandom((opts.seed || 7) * 104729 + 3);
+  const ph1 = rnd() * 6.28, ph2 = rnd() * 6.28, ph3 = rnd() * 6.28;
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i);
+    const u = x / w + .5, v = y / h + .5;
+    // Gelombang besar + riak kecil + lipatan tajam (ridge) diagonal.
+    let z = .035
+      + Math.sin(u * 9.4 + ph1) * .045 * Math.sin(v * Math.PI)
+      + Math.sin(u * 23 + v * 7 + ph2) * .016
+      + Math.pow(Math.abs(Math.sin(u * 5.2 + v * 2.6 + ph3)), 6) * .05
+      + Math.sin(v * 11 + ph2) * .012 * Math.sin(u * Math.PI);
+    // Sudut melengkung: tepi dan terutama pojok terangkat ke depan.
+    const edgeX = Math.pow(Math.abs(u - .5) * 2, 6), edgeY = Math.pow(Math.abs(v - .5) * 2, 6);
+    z += edgeX * .07 + edgeY * .05 + edgeX * edgeY * .16;
+    // Tepi tidak lurus: siluet bergelombang tipis.
+    const wob = Math.sin(u * 31 + ph1) * .012 * edgeY + Math.sin(v * 27 + ph3) * .01 * edgeX;
+    pos.setXYZ(i, x + wob * .6, y + wob, Math.max(.012, z));
+  }
+  geo.computeVertexNormals();
+  const tex = textTexture(lines, opts);
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    map: tex, roughness: .96, metalness: 0, side: THREE.DoubleSide,
+    emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .34,
+    color: 0xcfc2a8, envMapIntensity: .12,
+  }));
+  m.rotation.z = (rnd() - .5) * .022; // banner miring sedikit, tidak presisi
   return m;
 }
 
@@ -6164,27 +6528,29 @@ function buildLobby(wallMat, woodMat, darkWood, brass) {
   [-3, 0, 3].forEach(off => bbox(.28, .3, ROOM_D, darkWood, LOBBY_X + off, WALL_H - .15, 0, scene, .05));
   // Tanda besar di dinding barat
   const bigSign = signPlane([
-    { text: 'C[art]i Gallery', size: 118 },
-    { text: 'Lobby · Ketuk Dulu, Nanti Juga Lupa', size: 54, color: '#1d4e9e' },
-  ], 7.6, 1.9, { w: 1400, h: 360 });
-  bigSign.position.set(BUILD_MIN_X + .03, 3.15, 0);
+    { text: 'The artist is not responsible to anyone. His social role is asocial;', size: 62 },
+    { text: 'his only responsibility consists in an attitude to the work he does.', size: 62 },
+    { text: '-Georg Baselitz', size: 58, color: '#1d4e9e' },
+  ], 7.8, 2.15, { w: 1600, h: 460, seed: 11 });
+  bigSign.position.set(BUILD_MIN_X + .03, 3.02, 0);
   bigSign.rotation.y = Math.PI / 2;
   scene.add(bigSign);
   // Denah gedung di dinding utara lobby
   const plan = signPlane([
-    { text: 'DENAH GEDUNG', size: 66, color: '#c1271b' },
-    { text: 'LOBBY → R1 → R2 → R3 → R4 → R5', size: 72 },
-    { text: 'jalan kaki lewat pintu tengah tiap ruangan', size: 44, color: '#3d362b' },
-  ], 5.3, 1.65, { w: 1300, h: 400 });
-  plan.position.set(LOBBY_X, 2.6, -ROOM_D / 2 + .03);
+    { text: 'Generasi yang suka mengonsumsi air liur sendiri', size: 64 },
+    { text: '-Eko Nugroho', size: 56, color: '#c1271b' },
+    { text: 'LOBBY → R1 → R2 → R3 → R4 → R5', size: 58 },
+    { text: 'jalan kaki lewat pintu tengah tiap ruangan', size: 42, color: '#3d362b' },
+  ], 5.5, 1.95, { w: 1400, h: 500, seed: 23 });
+  plan.position.set(LOBBY_X, 2.55, -ROOM_D / 2 + .03);
   scene.add(plan);
   // Papan sambutan + aturan santai di dinding selatan
   const welcome = signPlane([
-    { text: 'Ketuk dulu, bre.', size: 76 },
-    { text: 'Coretan di mana-mana, lukisan jangan disentuh,', size: 46, color: '#3d362b' },
-    { text: 'tap lukisan buat dekat, tombol Menu buat Wave & lainnya.', size: 46, color: '#3d362b' },
-  ], 5.3, 1.65, { w: 1300, h: 400 });
-  welcome.position.set(LOBBY_X, 2.6, ROOM_D / 2 - .03);
+    { text: 'I pursue no objectives, no system, no tendency;', size: 60 },
+    { text: 'I have no programme, no style, no direction.', size: 60 },
+    { text: '-Gerhard Richter', size: 56, color: '#1d4e9e' },
+  ], 5.5, 1.8, { w: 1400, h: 460, seed: 37 });
+  welcome.position.set(LOBBY_X, 2.55, ROOM_D / 2 - .03);
   welcome.rotation.y = Math.PI;
   scene.add(welcome);
   // Jendela lobby utara/selatan: lengkung, tirai, jalusi, papan+retak
