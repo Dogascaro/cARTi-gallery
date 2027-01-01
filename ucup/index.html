@@ -123,6 +123,10 @@ input[type=checkbox]{width:19px;height:19px;min-height:0;accent-color:var(--acce
 .note{color:var(--text-2);line-height:1.65}
 .toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .toolbar .note{margin:0;flex:1;min-width:220px}
+.filterBar{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 18px}
+.filterBar label{margin:0 0 6px}
+.socialStats{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0 2px;color:var(--muted,#a8adbf);font-size:13px;font-variant-numeric:tabular-nums}
+.socialStats b{color:var(--ink,#f4f1ea);font-weight:700}
 #toast{position:fixed;bottom:calc(22px + env(safe-area-inset-bottom));left:50%;transform:translate(-50%,8px);
   background:var(--surface-3);border:1px solid var(--line-strong);color:var(--text);
   padding:12px 20px;border-radius:999px;opacity:0;pointer-events:none;max-width:92vw;text-align:center;
@@ -226,10 +230,25 @@ input[type=checkbox]{width:19px;height:19px;min-height:0;accent-color:var(--acce
   <section id="tab-lukisan" class="hidden">
 <div class="secHead"><p>Kelola art baru dan 46 lukisan asli: judul, deskripsi, ruangan, urutan, sembunyi, hapus. Setiap perubahan langsung berlaku realtime di galeri dan jarak lukisan di dinding ditata ulang otomatis supaya rata.</p></div>
 
-    <h3>Art baru dari admin</h3>
+    <div class="filterBar" role="group" aria-label="Filter lukisan">
+      <div><label for="fSearch">Cari judul / nomor</label><input id="fSearch" type="search" placeholder="Mis. senja atau 15.1"></div>
+      <div><label for="fRoom">Ruangan</label><select id="fRoom"><option value="-1">Semua ruangan</option></select></div>
+      <div><label for="fStatus">Status</label><select id="fStatus">
+        <option value="all">Semua status</option><option value="tampil">Tampil</option>
+        <option value="sembunyi">Sembunyi</option><option value="terhapus">Terhapus</option></select></div>
+      <div><label for="fOrigin">Asal</label><select id="fOrigin">
+        <option value="all">Asli + upload</option><option value="asli">Lukisan asli</option>
+        <option value="upload">Art upload</option></select></div>
+      <div><label for="fSort">Urutkan</label><select id="fSort">
+        <option value="default">Ruangan &amp; urutan</option><option value="judul">Judul A–Z</option>
+        <option value="love">Love terbanyak</option><option value="simpan">Disimpan terbanyak</option>
+        <option value="share">Share terbanyak</option><option value="terbaru">Terbaru</option></select></div>
+    </div>
+    <p class="note" id="artFilterCount" style="margin:-6px 0 16px"></p>
+    <h3 id="newArtHead">Art baru dari admin</h3>
     <p class="note" style="margin:-6px 0 16px">Hapus art baru = permanen, gambarnya ikut terhapus dan tidak bisa dipulihkan.</p>
     <div class="grid" id="newArtGrid"></div>
-    <h3 style="margin-top:32px">46 lukisan asli</h3>
+    <h3 id="origHead" style="margin-top:32px">46 lukisan asli</h3>
     <p class="note" style="margin:-6px 0 16px">Angka urutan kecil tampil duluan di ruangan itu. Hapus lukisan asli = disembunyikan dari galeri tapi bisa dipulihkan kapan saja dengan tombol Pulihkan, file aslinya tidak hilang.</p>
     <div class="grid" id="origGrid"></div>
   
@@ -328,10 +347,43 @@ async function loadChats(){
 window.delChat=async(id)=>{ await api("/admin/api/chats/"+id,{method:"DELETE"}); toast("Pesan dihapus dari riwayat"); loadChats(); };
 
 function roomOptions(sel){ return ROOMS.map((r,i)=>`<option value="${i}" ${i===sel?"selected":""}>${r}</option>`).join(""); }
+let artworksCache=null;
+const socialLine=(id)=>{ const c=(artworksCache&&artworksCache.social&&artworksCache.social[id])||{love:0,save:0,share:0};
+  return `<div class="socialStats"><span>♥ Love <b>${c.love}</b></span><span>Disimpan <b>${c.save}</b></span><span>Share <b>${c.share}</b></span></div>`; };
 async function loadArtworks(){
-  const d=await api("/admin/api/artworks");
-  $("newArtGrid").innerHTML=d.artworks.map(a=>`<div class="art">
+  artworksCache=await api("/admin/api/artworks");
+  renderArtworks();
+}
+function renderArtworks(){
+  if(!artworksCache)return;
+  const d=artworksCache;
+  const q=($("fSearch").value||"").trim().toLowerCase();
+  const fRoom=Number($("fRoom").value), fStatus=$("fStatus").value,
+        fOrigin=$("fOrigin").value, fSort=$("fSort").value;
+  const social=d.social||{};
+  const cnt=(id,k)=>(social[id]||{})[k]||0;
+  const match=(title,id,room,status)=>{
+    if(fRoom>=0&&room!==fRoom)return false;
+    if(fStatus!=="all"&&status!==fStatus)return false;
+    if(q&&!(String(title||"").toLowerCase().includes(q)||String(id).toLowerCase().includes(q)))return false;
+    return true;
+  };
+  const sorter=(keyOf)=> (a,b)=>{
+    if(fSort==="judul")return keyOf(a).title.localeCompare(keyOf(b).title,"id");
+    if(fSort==="love")return cnt(keyOf(b).sid,"love")-cnt(keyOf(a).sid,"love");
+    if(fSort==="simpan")return cnt(keyOf(b).sid,"save")-cnt(keyOf(a).sid,"save");
+    if(fSort==="share")return cnt(keyOf(b).sid,"share")-cnt(keyOf(a).sid,"share");
+    if(fSort==="terbaru")return (keyOf(b).created||0)-(keyOf(a).created||0);
+    return 0;
+  };
+  let shownNew=0, shownOrig=0;
+  const newList=fOrigin==="asli"?[]:d.artworks
+    .filter(a=>match(a.title,"baru-"+a.id,a.room,a.hidden?"sembunyi":"tampil"))
+    .sort(sorter(a=>({title:a.title||"",sid:"baru-"+a.id,created:a.created_at||0})));
+  shownNew=newList.length;
+  $("newArtGrid").innerHTML=newList.map(a=>`<div class="art">
     <img src="${API}/art/${a.id}" alt="">
+    ${socialLine("baru-"+a.id)}
     <label>Judul</label><input id="na-t-${a.id}" value="${esc(a.title)}">
     <label>Deskripsi</label><input id="na-d-${a.id}" value="${esc(a.description||"")}">
     <label>Ruangan</label><select id="na-r-${a.id}">${roomOptions(a.room)}</select>
@@ -339,10 +391,16 @@ async function loadArtworks(){
     <label style="margin:0"><input type="checkbox" id="na-h-${a.id}" ${a.hidden?"checked":""} > Sembunyi</label></div>
     <div class="row"><button class="btn primary" data-savenew="${a.id}">Simpan</button>
     <button class="btn danger" data-delnew="${a.id}" data-title="${esc(a.title)}">Hapus permanen</button></div></div>`).join("")
-    ||'<p class="note">Belum ada art baru. Tambah lewat tab Tambah Art.</p>';
+    ||'<p class="note">Tidak ada art upload yang cocok dengan filter.</p>';
   const meta=Object.fromEntries(d.meta.map(m=>[m.painting_id,m]));
-  $("origGrid").innerHTML=ORIG.map(p=>{ const m=meta[p.id]||{}; const del=Boolean(m.deleted); return `<div class="art" ${del?'style="opacity:.55"':""}>
+  const origList=fOrigin==="upload"?[]:ORIG
+    .map(p=>({p,m:meta[p.id]||{}}))
+    .filter(({p,m})=>match(m.title||("No. "+p.id),p.id,m.room??p.room,m.deleted?"terhapus":(m.hidden?"sembunyi":"tampil")))
+    .sort(sorter(({p,m})=>({title:m.title||("No. "+p.id),sid:p.id,created:0})));
+  shownOrig=origList.length;
+  $("origGrid").innerHTML=origList.map(({p,m})=>{ const del=Boolean(m.deleted); return `<div class="art" ${del?'style="opacity:.55"':""}>
     <img src="../assets/paintings/wall/${p.id}.webp" alt="Lukisan No. ${p.id}" loading="lazy">
+    ${socialLine(p.id)}
     ${del?'<p class="note" style="margin:8px 0 0"><b>Sudah dihapus dari galeri.</b> Bisa dipulihkan.</p>':""}
     <label>Judul (kosong = No. ${p.id})</label><input id="o-t-${p.id}" value="${esc(m.title||"")}">
     <label>Deskripsi</label><input id="o-d-${p.id}" value="${esc(m.description||"")}">
@@ -351,7 +409,11 @@ async function loadArtworks(){
     <label style="margin:0"><input type="checkbox" id="o-h-${p.id}" ${m.hidden?"checked":""} > Sembunyi</label></div>
     <div class="row"><button class="btn primary" data-saveorig="${p.id}">Simpan</button>
     ${del?`<button class="btn" data-restoreorig="${p.id}">Pulihkan</button>`
-         :`<button class="btn danger" data-delorig="${p.id}" data-title="${esc(m.title||("Lukisan No. "+p.id))}">Hapus</button>`}</div></div>`; }).join("");
+         :`<button class="btn danger" data-delorig="${p.id}" data-title="${esc(m.title||("Lukisan No. "+p.id))}">Hapus</button>`}</div></div>`; }).join("")
+    ||'<p class="note">Tidak ada lukisan asli yang cocok dengan filter.</p>';
+  $("newArtHead").style.display=fOrigin==="asli"?"none":"";
+  $("origHead").style.display=fOrigin==="upload"?"none":"";
+  $("artFilterCount").textContent=`Menampilkan ${shownNew+shownOrig} lukisan (${shownNew} upload, ${shownOrig} asli). Love/simpan/share dari pengunjung tampil di tiap kartu.`;
 }
 window.saveNewArt=async(id)=>{ await api("/admin/api/artworks/"+id,{method:"PUT",body:JSON.stringify({
   title:$("na-t-"+id).value,description:$("na-d-"+id).value,room:Number($("na-r-"+id).value),
@@ -367,6 +429,11 @@ window.saveOrig=async(id)=>{ const s=$("o-s-"+id).value; await api("/admin/api/m
   sort:s===""?null:Number(s),hidden:$("o-h-"+id).checked})}); toast("Lukisan No. "+id+" disimpan"); };
 
 $("artRoom").innerHTML=roomOptions(0);
+$("fRoom").innerHTML='<option value="-1">Semua ruangan</option>'+ROOMS.map((r,i)=>`<option value="${i}">${r}</option>`).join("");
+["fSearch","fRoom","fStatus","fOrigin","fSort"].forEach(id=>{
+  $(id).addEventListener("input",renderArtworks);
+  $(id).addEventListener("change",renderArtworks);
+});
 let artData=null;
 $("artFile").onchange=()=>{ const f=$("artFile").files[0]; if(!f)return;
   const img=new Image(); img.onload=()=>{ const scale=Math.min(1,1200/Math.max(img.width,img.height));
