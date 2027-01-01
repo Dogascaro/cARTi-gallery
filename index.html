@@ -1063,51 +1063,98 @@ function layoutPaintings() {
 }
 layoutPaintings();
 
-// --- Konfigurasi dinamis dari admin (lukisan baru, meta, mode tutup) ---
-// Gagal/timeout = galeri jalan seperti biasa dengan 46 lukisan asli.
+// --- Konfigurasi dinamis dari admin (lukisan baru, meta, mode tutup) --
+// Bisa diterapkan BERULANG: perubahan admin (tambah/hapus/sembunyi/pindah
+// lukisan) di-push server lewat WebSocket {t:'config'} dan dinding ruangan
+// ditata ulang realtime tanpa refresh. Gagal/timeout = 46 lukisan asli.
 const ADMIN_API = 'https://carti-gallery-realtime.ucuup.workers.dev';
-let galleryConfigApplied = false;
-async function applyGalleryConfig() {
-  if (galleryConfigApplied) return; galleryConfigApplied = true;
+const BASE_PAINTINGS = paintings.map(p => ({ ...p })); // 46 asli, tak berubah
+let lastConfigSig = '';
+function galleryConfigBase() {
+  const mp = params.get('mp');
+  return (mp && /^wss?:\/\/(localhost|127\.0\.0\.1)/.test(mp))
+    ? mp.replace(/^ws/, 'http') : ADMIN_API;
+}
+async function applyGalleryConfig(cfgIn) {
   try {
-    const mp = params.get('mp');
-    const base = (mp && /^wss?:\/\/(localhost|127\.0\.0\.1)/.test(mp))
-      ? mp.replace(/^ws/, 'http') : ADMIN_API;
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 2500);
-    const res = await fetch(base + '/config', { signal: ctl.signal });
-    clearTimeout(timer);
-    if (!res.ok) return;
-    const cfg = await res.json();
-    if (cfg.closed) {
-      const ov = document.createElement('div');
-      ov.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(9,12,21,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;color:#f4f1ea';
-      ov.innerHTML = '<div style="font-size:26px;font-weight:800">C[<span style="color:#e0a458">art</span>]i Gallery sedang tutup</div><p style="color:#a8adbf;max-width:420px;line-height:1.6"></p>';
-      ov.querySelector('p').textContent = cfg.closedMessage || 'Mampir lagi nanti ya.';
-      document.body.appendChild(ov);
+    let cfg = cfgIn;
+    if (!cfg) {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 2500);
+      const res = await fetch(galleryConfigBase() + '/config', { signal: ctl.signal });
+      clearTimeout(timer);
+      if (!res.ok) return;
+      cfg = await res.json();
     }
+    const sig = JSON.stringify(cfg);
+    if (sig === lastConfigSig) return; // tidak ada perubahan
+    lastConfigSig = sig;
+    const base = galleryConfigBase();
+    // Mode tutup dinamis: overlay muncul/hilang mengikuti konfigurasi.
+    let ov = document.getElementById('closedOverlay');
+    if (cfg.closed) {
+      if (!ov) {
+        ov = document.createElement('div');
+        ov.id = 'closedOverlay';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(9,12,21,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;color:#f4f1ea';
+        ov.innerHTML = '<div style="font-size:26px;font-weight:800">C[<span style="color:#e0a458">art</span>]i Gallery sedang tutup</div><p style="color:#a8adbf;max-width:420px;line-height:1.6"></p>';
+        document.body.appendChild(ov);
+      }
+      ov.querySelector('p').textContent = cfg.closedMessage || 'Mampir lagi nanti ya.';
+      ov.style.display = 'flex';
+    } else if (ov) ov.style.display = 'none';
+    // Susun ulang daftar lukisan tampil dari data dasar + konfigurasi:
+    // yang dihapus (deleted) / disembunyikan tidak ikut, sisanya ditata
+    // ulang jaraknya rata oleh layoutPaintings().
     const meta = Object.fromEntries((cfg.meta || []).map(m => [m.painting_id, m]));
-    for (let i = paintings.length - 1; i >= 0; i--) {
-      const m = meta[paintings[i].id];
-      if (!m) continue;
-      if (m.hidden) { paintings.splice(i, 1); continue; }
-      if (m.title) paintings[i].title = m.title;
-      if (m.description) paintings[i].description = m.description;
-      if (m.room !== null && m.room !== undefined) paintings[i].room = m.room;
-      if (m.sort !== null && m.sort !== undefined) paintings[i].sort = m.sort;
+    const visible = [];
+    for (const bp of BASE_PAINTINGS) {
+      const m = meta[bp.id];
+      if (m && (m.deleted || m.hidden)) continue;
+      const p = { ...bp };
+      if (m) {
+        if (m.title) p.title = m.title;
+        if (m.description) p.description = m.description;
+        if (m.room !== null && m.room !== undefined) p.room = m.room;
+        if (m.sort !== null && m.sort !== undefined) p.sort = m.sort;
+      }
+      visible.push(p);
     }
     (cfg.artworks || []).filter(a => !a.hidden).forEach(a => {
-      paintings.push({ id: 'baru-' + a.id, title: a.title, description: a.description,
+      visible.push({ id: 'baru-' + a.id, title: a.title, description: a.description,
         room: a.room, roomName: rooms[a.room] ? rooms[a.room].name : '', sort: a.sort ?? 0,
         aspect: a.aspect || .75, color: '#8a8378',
         wall: base + '/art/' + a.id, detail: base + '/art/' + a.id, isNew: true });
     });
-    paintings.sort((a, b) => (a.room - b.room) || ((a.sort ?? 999) - (b.sort ?? 999)));
+    visible.sort((a, b) => (a.room - b.room) || ((a.sort ?? 999) - (b.sort ?? 999)));
+    paintings.splice(0, paintings.length, ...visible);
     byId.clear(); paintings.forEach((p, i) => byId.set(p.id, i));
-    layoutPaintings();
+    layoutPaintings(); // jarak antar lukisan dihitung ulang rata per dinding
+    // Fokus/detail yang lukisannya baru saja dihapus: tutup rapi.
+    if (typeof focusedPainting !== 'undefined' && focusedPainting &&
+        !paintings.some(p => p.id === focusedPainting.id)) {
+      focusedPainting = paintings.find(p => p.id === focusedPainting.id) || null;
+      if (!focusedPainting) { clearPaintingFocus(); camHold = null; }
+    } else if (typeof focusedPainting !== 'undefined' && focusedPainting) {
+      focusedPainting = paintings.find(p => p.id === focusedPainting.id) || focusedPainting;
+    }
+    if (typeof detailIndex !== 'undefined') {
+      detailIndex = Math.max(0, Math.min(detailIndex, paintings.length - 1));
+      const det = document.getElementById('detail');
+      if (det && !det.classList.contains('hidden') && paintings.length) openDetail(detailIndex, detailFromWorld);
+      if (det && !paintings.length) det.classList.add('hidden');
+    }
     buildCatalog();
-  } catch (e) { /* server mati: fallback 46 lukisan asli */ }
+    if (typeof rebuildPaintings3D === 'function') rebuildPaintings3D();
+  } catch (e) { /* server mati: fallback lukisan yang sedang tampil */ }
 }
+// Cadangan bila WebSocket putus: cek konfigurasi berkala (push tetap utama).
+setInterval(() => {
+  if (document.visibilityState === 'visible' &&
+      typeof presence !== 'undefined' && presence && !presence.connected) {
+    applyGalleryConfig();
+  }
+}, 45000);
 
 // ---------- State pemain + presence stub ----------
 const player = createPlayerState();
@@ -1726,6 +1773,7 @@ const joy = { x: 0, y: 0, active: false };
 const paintingMeshes = [];
 const labelMeshes = []; // papan label di bawah lukisan: target klik sendiri
 const textureQueue = [];
+const texCache = new Map(); // wall URL -> THREE.Texture (rebuild dinding tanpa reload)
 let texturesLoading = 0;
 const propColliders = [];
 const propBoxes = [];
@@ -2273,6 +2321,8 @@ function poolTexture() {
 // tembus pandang, dan pool palsu dinding/lantai. Instanced/shared material
 // supaya murah di HP; cahaya aslinya dari pool 6 SpotLight (updateLighting).
 function buildSpotlightFixtures() {
+  fixturesGroup = new THREE.Group();
+  scene.add(fixturesGroup);
   const poolTex = poolTexture();
   const wallPool = new THREE.InstancedMesh(
     new THREE.PlaneGeometry(1, 1),
@@ -2349,15 +2399,15 @@ function buildSpotlightFixtures() {
     cone.quaternion.setFromUnitVectors(up, axis);
     cone.scale.set(1, len, 1);
     cone.renderOrder = 3;
-    scene.add(cone);
+    fixturesGroup.add(cone);
     // Debu melayang di berkas spotlight (volumetrik terasa hidup)
-    addDust(head, target, .14, 1.02, 36, 0xffd9a3, .44);
+    fixturesGroup.add(addDust(head, target, .14, 1.02, 36, 0xffd9a3, .44));
     coneMeshes.push({ mesh: cone, painting: p });
     // Tangkai pendek kepala -> rel.
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, .2, 6),
       heads.material);
     stem.position.set(p.x, 4.02, head.z);
-    scene.add(stem);
+    fixturesGroup.add(stem);
   });
   // Tumpahan cahaya redup di lantai tiap pintu: jalur jalan terbaca,
   // pintu tidak gelap total walau ambient rendah.
@@ -2366,8 +2416,10 @@ function buildSpotlightFixtures() {
     m4.compose(pos.set(x, .028, 0), q, scl.set(3.4, 3.1, 1));
     floorPool.setMatrixAt(paintings.length + i, m4);
   });
-  scene.add(wallPool); scene.add(floorPool); scene.add(heads); scene.add(lenses);
+  fixturesGroup.add(wallPool); fixturesGroup.add(floorPool); fixturesGroup.add(heads); fixturesGroup.add(lenses);
   // Rel spotlight sepanjang dinding lukisan tiap ruangan + gantungan plafon.
+  if (fixturesRailsBuilt) return;
+  fixturesRailsBuilt = true;
   const railMat = new THREE.MeshStandardMaterial({ color: 0x201913, roughness: .4, metalness: .82, envMapIntensity: 1.05 });
   rooms.forEach((_, i) => {
     [-1, 1].forEach(side => {
@@ -6033,7 +6085,10 @@ function buildLobby(wallMat, woodMat, darkWood, brass) {
   LOBBY_WINDOWS.forEach(def => buildWindow(def, LOBBY_X + def.off, def.side, darkWood));
 }
 
+let paintingsGroup = null, fixturesGroup = null, fixturesRailsBuilt = false, paintingsBuilt = false;
 function buildPaintings() {
+  paintingsGroup = new THREE.Group();
+  scene.add(paintingsGroup);
   const weave = weaveTexture();
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x5b3418, roughness: .5,
     metalness: .08, bumpMap: pbrNoiseTex(), bumpScale: .16, envMapIntensity: .65 });
@@ -6043,6 +6098,7 @@ function buildPaintings() {
   const edgeMat = new THREE.MeshStandardMaterial({ color: 0xe4d6ba, roughness: .97, bumpMap: weave, bumpScale: .6 });
   paintings.forEach((p) => {
     const group = new THREE.Group();
+    group.userData.isPaintingGroup = true;
     group.position.set(p.x, p.y, p.z);
     group.rotation.y = p.rotY;
     // Frame kayu + lis emas tipis (ikut bisa diklik sebagai lukisan)
@@ -6131,7 +6187,56 @@ function buildPaintings() {
       if (m.isMesh) { m.userData.painting = p; m.userData.isLabel = true; labelMeshes.push(m); }
     });
     group.add(labelGroup);
-    scene.add(group);
+    paintingsGroup.add(group);
+  });
+  paintingsBuilt = true;
+  // Culling jarak per lukisan tetap jalan sesudah rebuild dinding.
+  if (typeof fxCull !== 'undefined') {
+    for (let i = fxCull.length - 1; i >= 0; i--) {
+      if (fxCull[i].obj.userData && fxCull[i].obj.userData.isPaintingGroup) fxCull.splice(i, 1);
+    }
+    paintingsGroup.children.forEach(g => fxCull.push({ obj: g, x: g.position.x }));
+  }
+}
+// Bangun ulang lukisan + fixture spotlight mengikuti daftar tampil terbaru:
+// lukisan terhapus hilang dari dinding, sisanya pindah ke posisi hasil
+// layoutPaintings() (jarak rata), label/spotlight/klik ikut posisi baru.
+function rebuildPaintings3D() {
+  if (!paintingsBuilt || typeof scene === 'undefined' || !scene) return;
+  const disposeGroup = (g) => {
+    if (!g) return;
+    g.traverse(o => {
+      if (o.geometry) o.geometry.dispose();
+      const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+      mats.forEach(m => {
+        if (m.map && ![...texCache.values()].includes(m.map)) m.map.dispose();
+        if (m.emissiveMap && m.emissiveMap !== m.map && ![...texCache.values()].includes(m.emissiveMap)) m.emissiveMap.dispose();
+        m.dispose();
+      });
+    });
+    scene.remove(g);
+  };
+  // Debu berkas fixture lama ikut dibuang dari daftar animasi debu.
+  if (fixturesGroup && typeof fxDust !== 'undefined') {
+    const doomed = new Set();
+    fixturesGroup.traverse(o => { if (o.isPoints) doomed.add(o); });
+    for (let i = fxDust.length - 1; i >= 0; i--) if (doomed.has(fxDust[i].points)) fxDust.splice(i, 1);
+  }
+  disposeGroup(paintingsGroup); paintingsGroup = null;
+  disposeGroup(fixturesGroup); fixturesGroup = null;
+  paintingMeshes.length = 0; labelMeshes.length = 0; coneMeshes.length = 0;
+  textureQueue.length = 0;
+  for (const sp of spotPool) { sp.painting = null; sp.want = null; sp.fade = 0; sp.light.intensity = 0; }
+  buildPaintings();
+  buildSpotlightFixtures();
+  paintings.forEach(p => {
+    const tex = texCache.get(p.wall);
+    if (tex && p.frontMat) {
+      p.frontMat.map = tex; p.frontMat.color.set(0xffffff);
+      p.frontMat.emissive.set(0xffffff); p.frontMat.emissiveMap = tex;
+      p.frontMat.emissiveIntensity = .24; p.frontMat.needsUpdate = true;
+      p.textureLoaded = true;
+    } else queueTexture(p, false);
   });
 }
 
@@ -6161,6 +6266,7 @@ function pumpTextures() {
       job.p.frontMat.emissiveIntensity = .24;
       job.p.frontMat.needsUpdate = true;
       job.p.textureLoaded = true;
+      texCache.set(job.p.wall, tex);
       texturesLoading--; job.onDone?.(); pumpTextures();
     }, undefined, () => { texturesLoading--; job.onDone?.(); pumpTextures(); });
   }
@@ -7323,6 +7429,7 @@ class MultiplayerClient {
         this.clearRemotes();
         (msg.players || []).forEach(p => { if (p.id !== this.myId) this.spawnRemote(p); });
         this.setStatus('online');
+        applyGalleryConfig(); // samakan dinding dengan konfigurasi terbaru
         this.systemMsg(`Terhubung sebagai ${msg.name} · ${this.count}/${this.max} pemain di galeri`);
         this.sendState(true);
         break;
@@ -7379,6 +7486,10 @@ class MultiplayerClient {
         }
         break;
       }
+      case 'config':
+        // Admin mengubah lukisan: dinding ditata ulang realtime.
+        if (msg.config) applyGalleryConfig(msg.config);
+        break;
       case 'announce':
         this.systemMsg('📣 ' + msg.text);
         showRoomToast(msg.text);
@@ -8237,7 +8348,7 @@ setInterval(() => {
     if (d.focused && d.focused !== window.__cartiLastFocus) { window.__cartiLastFocus = d.focused; presence.send({ t: 'click', painting: String(d.focused) }); }
   } catch (e) {}
 }, 2500);
-window.__carti = { player, paintings, rooms, presence, mp: () => presence.snapshot(), focusPainting, focusPaintingFromWorld, pickPainting, teleportToRoom, openDetail, setFxTime: (t) => { fxTime = t; }, debug: () => ({ area: currentAreaIndex(), velocity: { ...velocity }, waveRunning: performance.now() < waveUntil, waveTime: waveUntil ? Math.max(0, (performance.now() - waveStart) / 1000) : null, heavyLoaded, heavyTotal: HEAVY_COVATOM.length, actions: Object.keys(actions), currentAction: currentAction ? Object.keys(actions).find(k => actions[k] === currentAction) : null, camYaw, camPitch, camDist, camAnim: !!camAnim, focused: focusedPainting ? focusedPainting.id : null, joyVisible: $('joystick').classList.contains('show'), joy: { x: +joy.x.toFixed(2), y: +joy.y.toFixed(2) }, camPos: camera ? camera.position.toArray().map(v => +v.toFixed(2)) : null, lighting: { spots: spotPool.map(s => ({ painting: s.painting ? s.painting.id : null, intensity: +s.light.intensity.toFixed(2) })), flicker: flickerLamps.map(l => ({ pattern: l.variant ? l.variant.pattern : l.pattern, phase: l.phase, factor: +(l.light.intensity / l.base).toFixed(3) })), reducedMotion: reducedMotion.matches }, fx: fxDebug(), fps: +fpsEma.toFixed(1),
+window.__carti = { player, paintings, rooms, presence, applyGalleryConfig, rebuildPaintings3D, mp: () => presence.snapshot(), focusPainting, focusPaintingFromWorld, pickPainting, teleportToRoom, openDetail, setFxTime: (t) => { fxTime = t; }, debug: () => ({ area: currentAreaIndex(), velocity: { ...velocity }, waveRunning: performance.now() < waveUntil, waveTime: waveUntil ? Math.max(0, (performance.now() - waveStart) / 1000) : null, heavyLoaded, heavyTotal: HEAVY_COVATOM.length, actions: Object.keys(actions), currentAction: currentAction ? Object.keys(actions).find(k => actions[k] === currentAction) : null, camYaw, camPitch, camDist, camAnim: !!camAnim, focused: focusedPainting ? focusedPainting.id : null, joyVisible: $('joystick').classList.contains('show'), joy: { x: +joy.x.toFixed(2), y: +joy.y.toFixed(2) }, camPos: camera ? camera.position.toArray().map(v => +v.toFixed(2)) : null, lighting: { spots: spotPool.map(s => ({ painting: s.painting ? s.painting.id : null, intensity: +s.light.intensity.toFixed(2) })), flicker: flickerLamps.map(l => ({ pattern: l.variant ? l.variant.pattern : l.pattern, phase: l.phase, factor: +(l.light.intensity / l.base).toFixed(3) })), reducedMotion: reducedMotion.matches }, fx: fxDebug(), fps: +fpsEma.toFixed(1),
   render: renderer ? { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles } : null }) };
 buildCatalog();
 // Space: tunda init 3D agar halaman termuat dulu, entry screen tampil cepat.
