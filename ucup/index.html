@@ -7,168 +7,254 @@
 <link rel="icon" type="image/png" href="../favicon.png">
 <style>
 @font-face{font-family:"Bricolage Grotesque";src:url("../assets/identity/bricolage.woff2") format("woff2");font-weight:400 800;font-display:swap}
-@font-face{font-family:"Permanent Marker";src:url("../assets/identity/permanent-marker.woff2") format("woff2");font-weight:400;font-display:swap}
-/* Tema sama dengan galeri: malam gelap, panel cokelat-hitam blur, aksen amber. */
-:root{--ink:#f4f1ea;--ink-dim:rgba(244,241,234,.68);--panel:rgba(18,16,14,.66);--panel-solid:rgba(24,21,18,.96);
---line:rgba(244,241,234,.16);--accent:#e0a458;--bad:#e06c5a}
+/* Clean & elegan: satu ramp netral hangat gelap, aksen amber hemat (identitas galeri).
+   Token semantik, spacing 8pt, radius konsentris, motion 150-250ms ease-out. */
+:root{
+  --bg:#0c0e14; --surface:#14161d; --surface-2:#1a1d26; --surface-3:#21242f;
+  --line:rgba(244,241,234,.09); --line-strong:rgba(244,241,234,.16);
+  --text:#f4f1ea; --text-2:rgba(244,241,234,.66); --text-3:rgba(244,241,234,.44);
+  --accent:#e0a458; --accent-ink:#241a0d; --accent-soft:rgba(224,164,88,.13);
+  --danger:#e0785f; --danger-soft:rgba(224,120,95,.12);
+  --radius:14px; --radius-lg:20px; --sidebar-w:248px;
+  --shadow:0 1px 2px rgba(0,0,0,.28),0 12px 32px rgba(0,0,0,.28);
+  --ease:cubic-bezier(.22,.61,.21,1);
+}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;min-height:100vh;color:var(--ink);font-family:"Bricolage Grotesque",ui-sans-system,-apple-system,"Segoe UI",Roboto,sans-serif;
-background:radial-gradient(ellipse 92% 78% at 50% 42%,transparent 50%,rgba(3,5,14,.56) 100%),
-linear-gradient(180deg,rgba(130,160,225,.05),transparent 32%,transparent 70%,rgba(6,8,26,.16)),#090c15;background-attachment:fixed}
-button{font:inherit;cursor:pointer;color:inherit}
-header{display:flex;align-items:center;gap:12px;padding:14px 18px;flex-wrap:wrap}
-header img{width:40px;height:40px;border-radius:10px}
-h1{font-size:20px;margin:0}h1 b{color:var(--accent)}
-#sectionChip{background:rgba(18,16,14,.8);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:999px;
-padding:8px 16px;font-size:13.5px;font-weight:700;color:var(--accent)}
-.btn{display:inline-flex;align-items:center;gap:7px;background:var(--panel);backdrop-filter:blur(12px);color:var(--ink);
-border:1px solid var(--line);border-radius:999px;padding:11px 20px;font-size:14.5px;font-weight:600;min-height:48px;
-box-shadow:0 8px 22px rgba(0,0,0,.3);transition:transform .15s ease-out;text-decoration:none}
+html{scrollbar-color:#333745 transparent}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);
+  font-family:"Bricolage Grotesque",ui-sans-system,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer;color:inherit;background:none;border:0}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+::selection{background:var(--accent-soft)}
+
+/* ---------- Sidebar ---------- */
+#sidebar{position:fixed;inset:0 auto 0 0;width:var(--sidebar-w);z-index:40;
+  display:flex;flex-direction:column;padding:20px 14px calc(16px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,#10121a,#0d0f16);border-right:1px solid var(--line);
+  transform:translateX(0);transition:transform .25s var(--ease)}
+body.sidebar-hidden #sidebar{transform:translateX(-100%)}
+.brand{display:flex;align-items:center;gap:11px;padding:2px 10px 18px}
+.brand img{width:36px;height:36px;border-radius:10px;outline:1px solid oklch(1 0 0/.1);outline-offset:-1px}
+.brand .name{font-size:16px;font-weight:750;letter-spacing:-.01em;line-height:1.2}
+.brand .name b{color:var(--accent);font-weight:750}
+.brand .sub{font-size:12px;color:var(--text-3);line-height:1.3}
+.navLabel{padding:14px 12px 6px;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--text-3)}
+nav{display:flex;flex-direction:column;gap:2px}
+.navItem{display:flex;align-items:center;gap:11px;width:100%;min-height:44px;padding:9px 12px;
+  border-radius:10px;color:var(--text-2);font-size:14.5px;font-weight:550;text-align:left;
+  transition:background-color .15s var(--ease),color .15s var(--ease)}
+.navItem svg{width:19px;height:19px;flex:none;color:var(--text-3);transition:color .15s var(--ease)}
+.navItem:active{transform:scale(.985)}
+.navItem.active{background:var(--accent-soft);color:var(--text);font-weight:700}
+.navItem.active svg{color:var(--accent)}
+@media(hover:hover){.navItem:hover{background:var(--surface-2);color:var(--text)}
+  .navItem.active:hover{background:var(--accent-soft)}}
+.sidebarFoot{margin-top:auto;padding-top:16px;border-top:1px solid var(--line);
+  display:flex;flex-direction:column;gap:2px}
+#scrim{position:fixed;inset:0;z-index:35;background:rgba(4,5,9,.56);opacity:0;visibility:hidden;
+  transition:opacity .2s var(--ease),visibility .2s}
+
+/* ---------- Konten ---------- */
+#contentWrap{margin-left:var(--sidebar-w);transition:margin-left .25s var(--ease);min-height:100vh;
+  display:flex;flex-direction:column}
+body.sidebar-hidden #contentWrap{margin-left:0}
+body:not(.authed) #contentWrap{margin-left:0}
+body:not(.authed) #sidebar,body:not(.authed) #sidebarToggle,body:not(.authed) .topActions{display:none}
+body.no-anim #sidebar,body.no-anim #contentWrap,body.no-anim #scrim{transition:none}
+#topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;
+  padding:12px 24px;background:rgba(12,14,20,.82);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line)}
+#sidebarToggle{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;
+  margin-left:-10px;border-radius:10px;color:var(--text-2);transition:background-color .15s var(--ease),color .15s var(--ease)}
+#sidebarToggle svg{width:21px;height:21px}
+@media(hover:hover){#sidebarToggle:hover{background:var(--surface-2);color:var(--text)}}
+#sectionTitle{font-size:17px;font-weight:750;letter-spacing:-.01em;margin:0}
+.topActions{margin-left:auto;display:flex;gap:8px;align-items:center}
+main{width:100%;max-width:1060px;margin:0 auto;padding:28px 24px 72px}
+section>.secHead{margin-bottom:18px}
+.secHead h2{font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.2;margin:0}
+.secHead p{color:var(--text-2);margin:0;max-width:65ch}
+h3{font-size:16px;font-weight:750;letter-spacing:-.01em;margin:0 0 14px}
+
+/* ---------- Komponen ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;
+  padding:9px 18px;border-radius:999px;border:1px solid var(--line-strong);
+  background:var(--surface-2);color:var(--text);font-size:14px;font-weight:600;text-decoration:none;
+  transition:background-color .15s var(--ease),border-color .15s var(--ease),transform .15s var(--ease)}
 .btn:active{transform:scale(.96)}
-.btn.primary{background:var(--ink);color:#171410;border-color:var(--ink)}
-.btn.danger{border-color:rgba(224,108,90,.55);color:var(--bad)}
-main{padding:8px 18px 120px;max-width:1100px;margin:auto}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0}
-.card{background:var(--panel);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 14px 36px rgba(0,0,0,.35)}
-.card .n{font-size:30px;font-weight:800}.card .l{color:var(--ink-dim);font-size:13px}
-.card h3{margin-top:0}
-table{width:100%;border-collapse:collapse;background:var(--panel);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:20px;overflow:hidden}
-th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:top}
-th{color:var(--ink-dim);font-weight:600}
-input,select,textarea{background:rgba(9,12,21,.75);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:11px 12px;font:inherit;width:100%;min-height:44px}
-label{display:block;margin:14px 0 6px;color:var(--ink-dim);font-size:14px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
-.art{background:var(--panel);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:20px;padding:12px}
-.art img{width:100%;height:150px;object-fit:cover;border-radius:12px;background:#000}
-.art .row{display:flex;gap:8px;margin-top:8px}.art .row>*{flex:1}
-.hidden{display:none!important}.note{color:var(--ink-dim);line-height:1.6}
-.marker{font-family:"Permanent Marker",cursive;color:var(--accent);font-weight:400}
-#toast{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);background:var(--panel-solid);border:1px solid var(--accent);
-padding:12px 20px;border-radius:999px;opacity:0;transition:.3s;pointer-events:none;max-width:92vw;text-align:center;z-index:30}
-#toast.show{opacity:1}
-/* --- Radial menu ala dalam game --- */
-#radialBtn{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));
-z-index:20;background:var(--ink);color:#171410;border:1px solid var(--ink);min-width:112px;justify-content:center}
-#radialBtn svg{width:17px;height:17px;flex:none}
-#radialMenu{position:fixed;inset:0;z-index:25;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .22s ease-out,visibility .22s;
-background:radial-gradient(circle at 50% 54%,rgba(10,8,6,.14),rgba(10,8,6,.5) 74%)}
-#radialMenu.open{opacity:1;visibility:visible;pointer-events:auto}
-#radialWheel{position:absolute;left:50%;top:54%;width:0;height:0}
-.radialItem{position:absolute;left:0;top:0;width:78px;height:78px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-background:rgba(24,21,18,.94);backdrop-filter:blur(10px);border:1px solid rgba(244,241,234,.24);box-shadow:0 14px 34px rgba(0,0,0,.5);color:var(--ink);
-opacity:0;transform:translate(-50%,-50%) scale(.35);transition:transform .3s cubic-bezier(.2,1.35,.36,1),opacity .16s ease-out,background-color .15s ease-out,border-color .15s ease-out;
-transition-delay:calc(var(--i)*30ms),calc(var(--i)*30ms),0s,0s}
-#radialMenu.open .radialItem{opacity:1;transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(1)}
-#radialMenu.open .radialItem:active{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(.92);background:rgba(224,164,88,.92);color:#241d14;transition-delay:0s}
-.radialItem.active{border-color:var(--accent);box-shadow:0 14px 34px rgba(0,0,0,.5),inset 0 0 0 1px var(--accent)}
-.radialItem svg{width:25px;height:25px;color:var(--accent);flex:none}
-.radialItem:active svg{color:#241d14}
-.radialItem span{font-size:11px;font-weight:700;line-height:1.1;white-space:nowrap}
-#radialCenter{position:absolute;left:0;top:0;width:64px;height:64px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
-background:var(--ink);border:1px solid var(--ink);box-shadow:0 14px 34px rgba(0,0,0,.5);color:#171410;opacity:0;
-transform:translate(-50%,-50%) scale(.5);transition:transform .26s cubic-bezier(.2,1.35,.36,1),opacity .16s ease-out}
-#radialMenu.open #radialCenter{opacity:1;transform:translate(-50%,-50%) scale(1)}
-#radialMenu.open #radialCenter:active{transform:translate(-50%,-50%) scale(.92)}
-#radialCenter b{font-size:21px;line-height:1;font-weight:600}
-#radialCenter span{font-size:10px;font-weight:700;line-height:1.2}
-@media(max-width:640px){th:nth-child(4),td:nth-child(4){display:none}
- .radialItem{width:72px;height:72px}
- #radialMenu.open .radialItem{transform:translate(calc(-50% + var(--x)*.86),calc(-50% + var(--y)*.86)) scale(1)}
- #radialMenu.open .radialItem:active{transform:translate(calc(-50% + var(--x)*.86),calc(-50% + var(--y)*.86)) scale(.92)}
- #radialBtn{min-width:96px}}
-@media(prefers-reduced-motion:reduce){.radialItem,#radialCenter{transition:opacity .12s ease-out;transition-delay:0s}}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{background:transparent;border-color:transparent;color:var(--danger);min-height:40px;padding:7px 14px}
+@media(hover:hover){.btn:hover{background:var(--surface-3)}
+  .btn.primary:hover{background:#e9b26e}
+  .btn.danger:hover{background:var(--danger-soft)}}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:12px;margin-bottom:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);
+  padding:20px;box-shadow:var(--shadow)}
+.card .n{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}
+.card .l{color:var(--text-2);font-size:13px;margin-top:2px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.tableWrap{overflow:auto;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius-lg);box-shadow:var(--shadow)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+th{color:var(--text-3);font-weight:650;font-size:12px;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+@media(hover:hover){tbody tr:hover{background:var(--surface-2)}}
+label{display:block;margin:16px 0 6px;color:var(--text-2);font-size:13.5px;font-weight:600}
+label:first-of-type{margin-top:0}
+input,select,textarea{width:100%;min-height:46px;padding:10px 13px;border-radius:var(--radius);
+  background:var(--bg);color:var(--text);border:1px solid var(--line-strong);font:inherit;font-size:16px;
+  transition:border-color .15s var(--ease)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+textarea{resize:vertical;line-height:1.5}
+input[type=checkbox]{width:19px;height:19px;min-height:0;accent-color:var(--accent);vertical-align:-4px;margin-right:8px}
+.checkLine{display:flex;align-items:center;gap:2px;color:var(--text);font-size:14.5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(218px,1fr));gap:14px}
+.art{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:14px;box-shadow:var(--shadow)}
+.art img{width:100%;height:148px;object-fit:cover;border-radius:8px;background:#000;
+  outline:1px solid oklch(1 0 0/.1);outline-offset:-1px}
+.art .row{display:flex;gap:8px;margin-top:12px;align-items:center}
+.art .row>*{flex:1}
+.art label{margin-top:12px}
+.hidden{display:none!important}
+.note{color:var(--text-2);line-height:1.65}
+.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.toolbar .note{margin:0;flex:1;min-width:220px}
+#toast{position:fixed;bottom:calc(22px + env(safe-area-inset-bottom));left:50%;transform:translate(-50%,8px);
+  background:var(--surface-3);border:1px solid var(--line-strong);color:var(--text);
+  padding:12px 20px;border-radius:999px;opacity:0;pointer-events:none;max-width:92vw;text-align:center;
+  box-shadow:var(--shadow);transition:opacity .2s var(--ease),transform .2s var(--ease);z-index:60;font-size:14px;font-weight:600}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.loginCard{max-width:440px;margin:9vh auto 0;text-align:center;padding:36px 32px}
+.loginCard img{width:64px;height:64px;border-radius:16px;outline:1px solid oklch(1 0 0/.1);outline-offset:-1px}
+.loginCard h2{font-size:23px;font-weight:800;letter-spacing:-.02em;margin:18px 0 8px}
+.loginCard .btn{width:100%;margin-top:20px;min-height:50px}
+
+/* ---------- HP: sidebar jadi drawer ---------- */
+@media(max-width:860px){
+  #contentWrap{margin-left:0}
+  #sidebar{box-shadow:24px 0 48px rgba(0,0,0,.45)}
+  body:not(.sidebar-hidden) #scrim{opacity:1;visibility:visible}
+  main{padding:22px 16px 64px}
+  #topbar{padding:10px 16px}
+  .topActions .btn{padding:8px 14px}
+  th:nth-child(4),td:nth-child(4){display:none}
+  .secHead h2{font-size:21px}
+}
+@media(prefers-reduced-motion:reduce){
+  #sidebar,#contentWrap,#scrim,#toast,.btn,.navItem{transition:opacity .12s ease-out}
+}
 </style>
 </head>
-<body>
-<header>
-  <img src="../favicon.png" alt="Logo Sahabat Ucup">
-  <h1>C[<b>art</b>]i Gallery — Admin</h1>
-  <span id="sectionChip">Statistik</span>
-  <span style="flex:1"></span>
-  <a class="btn" href="../">Lihat galeri</a>
-  <button class="btn" id="logoutBtn">Keluar</button>
+<body class="no-anim">
+<script>try{var _sb=localStorage.getItem("carti_admin_sidebar");if(_sb?_sb==="hidden":window.innerWidth<=860)document.body.classList.add("sidebar-hidden");}catch(e){}</script>
+<aside id="sidebar" aria-label="Navigasi admin">
+  <div class="brand">
+    <img src="../favicon.png" alt="Logo Sahabat Ucup">
+    <div><div class="name">C[<b>art</b>]i Gallery</div><div class="sub">Admin galeri</div></div>
+  </div>
+  <div class="navLabel">Menu</div>
+  <nav>
+      <button class="navItem active" type="button" data-tab="statistik" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Statistik</button>
+      <button class="navItem" type="button" data-tab="kunjungan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>Kunjungan</button>
+      <button class="navItem" type="button" data-tab="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5Z"/></svg>Chat</button>
+      <button class="navItem" type="button" data-tab="art"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4 3 3L16 12l3 3"/></svg>Tambah Art</button>
+      <button class="navItem" type="button" data-tab="lukisan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>Lukisan</button>
+      <button class="navItem" type="button" data-tab="moderasi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg>Moderasi</button>
+      <button class="navItem" type="button" data-tab="atur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>Pengaturan</button>
+  </nav>
+  <div class="sidebarFoot">
+    <a class="navItem" href="../" style="text-decoration:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>Lihat galeri</a>
+  </div>
+</aside>
+<div id="scrim" aria-hidden="true"></div>
+<div id="contentWrap">
+<header id="topbar">
+  <button id="sidebarToggle" type="button" aria-label="Sembunyikan atau tampilkan sidebar" aria-expanded="true" aria-controls="sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <h1 id="sectionTitle">Admin</h1>
+  <div class="topActions">
+    <button class="btn" id="logoutBtn">Keluar</button>
+  </div>
 </header>
 
+
 <main id="loginView" class="hidden">
-  <div class="card" style="max-width:520px;margin:40px auto;text-align:center">
+  <div class="card loginCard"><img src="../favicon.png" alt="Logo Sahabat Ucup">
     <h2>Login admin</h2>
     <p class="note" id="loginNote">Hanya akun Google pemilik galeri yang bisa masuk.</p>
-    <button class="btn primary" id="loginBtn" style="width:100%">Login dengan Google</button>
+    <button class="btn primary" id="loginBtn">Login dengan Google</button>
   </div>
 </main>
 <div id="appView" class="hidden">
 <main>
 <section id="tab-statistik">
+<div class="secHead"><p>Ringkasan kunjungan dan aktivitas galeri.</p></div>
 <div class="cards" id="statCards"></div>
-    <div class="card" style="margin-top:12px"><h3>Ruangan teramai & lukisan terklik</h3><div id="tops" class="note"></div>
+    <div class="card"><h3>Ruangan teramai &amp; lukisan terklik</h3><div id="tops" class="note"></div></div>
 </section>
   <section id="tab-kunjungan" class="hidden">
+<div class="secHead"><p>Riwayat kunjungan disimpan selamanya.</p></div>
 
-    <p class="note">Riwayat kunjungan disimpan selamanya. <button class="btn" id="exportVisits">Ekspor CSV</button></p>
-    <div style="overflow:auto"><table><thead><tr><th>Nama</th><th>Karakter</th><th>Masuk</th><th>Durasi</th></tr></thead><tbody id="visitRows"></tbody></table></div>
+    <div class="toolbar"><p class="note">500 kunjungan terakhir.</p><button class="btn" id="exportVisits">Ekspor CSV</button></div>
+    <div class="tableWrap"><table><thead><tr><th>Nama</th><th>Karakter</th><th>Masuk</th><th>Durasi</th></tr></thead><tbody id="visitRows"></tbody></table></div>
   
 </section>
   <section id="tab-chat" class="hidden">
+<div class="secHead"><p>Riwayat chat disimpan 30 hari lalu terhapus otomatis. Pesan yang dihapus hilang dari riwayat, yang sudah terkirim ke layar pengunjung tidak bisa ditarik.</p></div>
 
-    <p class="note">Riwayat chat disimpan 30 hari lalu terhapus otomatis. Pesan yang dihapus hilang dari riwayat (yang sudah terkirim ke layar pengunjung tidak bisa ditarik). <button class="btn" id="exportChats">Ekspor CSV</button></p>
-    <div style="overflow:auto"><table><thead><tr><th>Nama</th><th>Pesan</th><th>Waktu</th><th></th></tr></thead><tbody id="chatRows"></tbody></table></div>
+    <div class="toolbar"><p class="note">500 pesan terakhir.</p><button class="btn" id="exportChats">Ekspor CSV</button></div>
+    <div class="tableWrap"><table><thead><tr><th>Nama</th><th>Pesan</th><th>Waktu</th><th></th></tr></thead><tbody id="chatRows"></tbody></table></div>
   
 </section>
   <section id="tab-art" class="hidden">
+<div class="secHead"><p>Upload karya baru, tampil di ruangan pilihan bergabung slot/rotasi dinding.</p></div>
 
     <div class="card" style="max-width:560px">
-      <h3>Tambah art baru</h3>
       <label>Gambar lukisan</label><input type="file" id="artFile" accept="image/*">
       <img id="artPreview" class="hidden" style="width:100%;border-radius:12px;margin-top:10px" alt="Pratinjau">
       <label>Judul</label><input id="artTitle" maxlength="120" placeholder="Judul karya">
       <label>Deskripsi</label><textarea id="artDesc" rows="3" maxlength="500"></textarea>
       <label>Ruangan</label><select id="artRoom"></select>
-      <p class="note">Gambar otomatis dikecilkan sebelum upload. Karya tampil di ruangan pilihan, bergabung dengan lukisan yang ada (slot/rotasi dinding).</p>
+      <p class="note">Gambar otomatis dikecilkan sebelum upload.</p>
       <button class="btn primary" id="artUpload" style="width:100%">Upload & tampilkan</button>
     </div>
   
 </section>
   <section id="tab-lukisan" class="hidden">
+<div class="secHead"><p>Kelola art baru dan 46 lukisan asli: judul, deskripsi, ruangan, urutan, sembunyi.</p></div>
 
     <h3>Art baru dari admin</h3><div class="grid" id="newArtGrid"></div>
-    <h3 style="margin-top:28px">46 lukisan asli</h3>
-    <p class="note">Edit judul/deskripsi, pindah ruangan, sembunyikan, atau atur urutan (angka kecil tampil duluan di ruangan itu).</p>
+    <h3 style="margin-top:32px">46 lukisan asli</h3>
+    <p class="note" style="margin:-6px 0 16px">Angka urutan kecil tampil duluan di ruangan itu.</p>
     <div class="grid" id="origGrid"></div>
   
 </section>
-  <section id="tab-moderasi" class="hidden">
+  <section id="tab-moderasi" class="hidden"><div class="stack">
+<div class="secHead"><p>Pemain online, pengumuman, dan kata yang diblokir di chat.</p></div>
 <div class="card"><h3>Pemain online sekarang</h3><div id="players"></div></div>
-    <div class="card" style="margin-top:12px"><h3>Pengumuman ke pengunjung online</h3>
+    <div class="card"><h3>Pengumuman ke pengunjung online</h3>
       <label>Isi pengumuman</label><input id="announceText" maxlength="200" placeholder="Mis. Galeri tutup 10 menit lagi ya">
       <p><button class="btn primary" id="announceBtn">Kirim pengumuman</button></p></div>
-    <div class="card" style="margin-top:12px">
+    <div class="card">
       <h3>Kata yang diblokir di chat</h3>
       <label>Satu kata per baris</label><textarea id="blockedWords" rows="6"></textarea>
       <p><button class="btn primary" id="blockedSave">Simpan kata blokir</button></p>
-    </div>
+    </div></div>
 </section>
   <section id="tab-atur" class="hidden">
+<div class="secHead"><p>Mode tutup galeri untuk pengunjung.</p></div>
 <div class="card">
       <h3>Mode tutup galeri</h3>
-      <label><input type="checkbox" id="closedCheck" style="width:auto;min-height:auto"> Galeri ditutup untuk pengunjung</label>
+      <label class="checkLine"><input type="checkbox" id="closedCheck">Galeri ditutup untuk pengunjung</label>
       <label>Pesan untuk pengunjung</label><input id="closedMsg" maxlength="200" placeholder="Mis. Sedang ganti lukisan, buka lagi besok">
       <p><button class="btn primary" id="closedSave">Simpan mode tutup</button></p>
     </div>
 </section>
 </main>
 </div>
-<button id="radialBtn" class="btn hidden" type="button" aria-label="Buka menu admin" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>Menu</button>
-<div id="radialMenu" aria-hidden="true">
-  <div id="radialWheel" role="menu" aria-label="Menu admin">
-      <button class="radialItem active" type="button" role="menuitem" data-tab="statistik" style="--i:0;--x:0px;--y:-122px" aria-label="Buka Statistik"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Statistik</span></button>
-      <button class="radialItem" type="button" role="menuitem" data-tab="kunjungan" style="--i:1;--x:95px;--y:-76px" aria-label="Buka Kunjungan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span>Kunjungan</span></button>
-      <button class="radialItem" type="button" role="menuitem" data-tab="chat" style="--i:2;--x:119px;--y:27px" aria-label="Buka Chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5Z"/></svg><span>Chat</span></button>
-      <button class="radialItem" type="button" role="menuitem" data-tab="art" style="--i:3;--x:53px;--y:110px" aria-label="Buka Tambah Art"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Tambah Art</span></button>
-      <button class="radialItem" type="button" role="menuitem" data-tab="lukisan" style="--i:4;--x:-53px;--y:110px" aria-label="Buka Lukisan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg><span>Lukisan</span></button>
-      <button class="radialItem" type="button" role="menuitem" data-tab="moderasi" style="--i:5;--x:-119px;--y:27px" aria-label="Buka Moderasi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg><span>Moderasi</span></button>
-      <button class="radialItem" type="button" role="menuitem" data-tab="atur" style="--i:6;--x:-95px;--y:-76px" aria-label="Buka Pengaturan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg><span>Pengaturan</span></button>
-      <button id="radialCenter" type="button" aria-label="Tutup menu"><b aria-hidden="true">×</b><span>Tutup</span></button>
-  </div>
 </div>
 <div id="toast"></div>
 
@@ -248,7 +334,7 @@ async function loadArtworks(){
     <label>Deskripsi</label><input id="na-d-${a.id}" value="${esc(a.description||"")}">
     <label>Ruangan</label><select id="na-r-${a.id}">${roomOptions(a.room)}</select>
     <div class="row"><input id="na-s-${a.id}" type="number" value="${a.sort}" title="Urutan">
-    <label style="margin:0"><input type="checkbox" id="na-h-${a.id}" ${a.hidden?"checked":""} style="width:auto;min-height:auto"> Sembunyi</label></div>
+    <label style="margin:0"><input type="checkbox" id="na-h-${a.id}" ${a.hidden?"checked":""} > Sembunyi</label></div>
     <div class="row"><button class="btn primary" data-savenew="${a.id}">Simpan</button>
     <button class="btn danger" data-delnew="${a.id}">Hapus</button></div></div>`).join("")
     ||'<p class="note">Belum ada art baru. Tambah lewat tab Tambah Art.</p>';
@@ -259,7 +345,7 @@ async function loadArtworks(){
     <label>Deskripsi</label><input id="o-d-${p.id}" value="${esc(m.description||"")}">
     <label>Ruangan</label><select id="o-r-${p.id}">${roomOptions(m.room??p.room)}</select>
     <div class="row"><input id="o-s-${p.id}" type="number" value="${m.sort??""}" placeholder="Urutan" title="Urutan">
-    <label style="margin:0"><input type="checkbox" id="o-h-${p.id}" ${m.hidden?"checked":""} style="width:auto;min-height:auto"> Sembunyi</label></div>
+    <label style="margin:0"><input type="checkbox" id="o-h-${p.id}" ${m.hidden?"checked":""} > Sembunyi</label></div>
     <div class="row"><button class="btn primary" data-saveorig="${p.id}">Simpan</button></div></div>`; }).join("");
 }
 window.saveNewArt=async(id)=>{ await api("/admin/api/artworks/"+id,{method:"PUT",body:JSON.stringify({
@@ -314,26 +400,30 @@ const loaders={statistik:loadOverview,kunjungan:loadVisits,chat:loadChats,lukisa
 const SECTION_LABEL={statistik:"Statistik",kunjungan:"Kunjungan",chat:"Chat",art:"Tambah Art",lukisan:"Lukisan",moderasi:"Moderasi",atur:"Pengaturan"};
 function showSection(name){
   Object.keys(SECTION_LABEL).forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==name));
-  document.querySelectorAll(".radialItem").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));
-  $("sectionChip").textContent=SECTION_LABEL[name];
+  document.querySelectorAll(".navItem[data-tab]").forEach(x=>{ const on=x.dataset.tab===name;
+    x.classList.toggle("active",on); if(on) x.setAttribute("aria-current","page"); else x.removeAttribute("aria-current"); });
+  $("sectionTitle").textContent=SECTION_LABEL[name];
+  if(window.innerWidth<=860) setSidebar(false,false);
   if(loaders[name]) loaders[name]().catch(err=>toast(err.message));
 }
-function setRadial(open){
-  $("radialMenu").classList.toggle("open",open);
-  $("radialMenu").setAttribute("aria-hidden",String(!open));
-  $("radialBtn").setAttribute("aria-expanded",String(open));
+// Sidebar bisa di-hide; pilihan diingat di browser. Di HP jadi drawer overlay.
+function setSidebar(open, remember=true){
+  document.body.classList.toggle("sidebar-hidden",!open);
+  $("sidebarToggle").setAttribute("aria-expanded",String(open));
+  if(remember){ try{ localStorage.setItem("carti_admin_sidebar",open?"shown":"hidden"); }catch(e){} }
 }
-$("radialBtn").onclick=()=>setRadial(!$("radialMenu").classList.contains("open"));
-$("radialCenter").onclick=()=>setRadial(false);
-$("radialMenu").addEventListener("click",(e)=>{
-  const b=e.target.closest(".radialItem");
-  if(b){ setRadial(false); showSection(b.dataset.tab); }
-  else if(e.target.id==="radialMenu") setRadial(false);
-});
-document.addEventListener("keydown",(e)=>{ if(e.key==="Escape") setRadial(false); });
+(function initSidebar(){
+  let saved=null; try{ saved=localStorage.getItem("carti_admin_sidebar"); }catch(e){}
+  setSidebar(saved ? saved==="shown" : window.innerWidth>860, false);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.remove("no-anim")));
+})();
+$("sidebarToggle").onclick=()=>setSidebar(document.body.classList.contains("sidebar-hidden"));
+$("scrim").onclick=()=>setSidebar(false);
+document.querySelectorAll(".navItem[data-tab]").forEach(b=>b.onclick=()=>showSection(b.dataset.tab));
+document.addEventListener("keydown",(e)=>{ if(e.key==="Escape"&&window.innerWidth<=860) setSidebar(false); });
 
 (async()=>{ try{ const s=await api("/admin/auth/status");
-  if(s.loggedIn){ $("appView").classList.remove("hidden"); $("radialBtn").classList.remove("hidden"); loadOverview(); }
+  if(s.loggedIn){ document.body.classList.add("authed"); $("appView").classList.remove("hidden"); showSection("statistik"); }
   else{ $("loginView").classList.remove("hidden");
     if(!s.configured){ $("loginBtn").disabled=true;
       $("loginNote").textContent="Login Google belum dikonfigurasi di server. Selesaikan langkah OAuth client dulu, setelah itu tombol ini aktif dan hanya akun pemilik yang bisa masuk."; } }
