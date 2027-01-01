@@ -125,9 +125,25 @@ const ORIG = [{"id":"1","room":0},{"id":"3","room":0},{"id":"5","room":0},{"id":
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),3200); }
+// Session token arrives in the URL fragment after Google login (cross-site
+// cookies are blocked); store it locally and strip it from the URL.
+let adminToken = "";
+try {
+  const frag = new URLSearchParams(location.hash.replace(/^#/, ""));
+  if (frag.get("token")) {
+    adminToken = frag.get("token");
+    localStorage.setItem("carti_admin_token", adminToken);
+    history.replaceState(null, "", location.pathname + location.search);
+  } else {
+    adminToken = localStorage.getItem("carti_admin_token") || "";
+  }
+} catch(e) {}
 async function api(path, opts={}){
-  const res = await fetch(API+path,{credentials:"include",headers:{"content-type":"application/json"},...opts});
+  const headers = {"content-type":"application/json", ...(opts.headers||{})};
+  if (adminToken) headers["authorization"] = "Bearer " + adminToken;
+  const res = await fetch(API+path,{...opts, headers});
   const data = await res.json().catch(()=>({}));
+  if(res.status===401){ adminToken=""; try{localStorage.removeItem("carti_admin_token");}catch(e){} }
   if(!res.ok) throw new Error(data.error||("HTTP "+res.status));
   return data;
 }
@@ -232,7 +248,7 @@ $("exportVisits").onclick=()=>downloadCsv("kunjungan-carti.csv",
 $("exportChats").onclick=()=>downloadCsv("chat-carti.csv",
   [["nama","pesan","waktu"],...chatsCache.map(c=>[c.name,c.text,new Date(c.ts).toISOString()])]);
 $("loginBtn").onclick=()=>{ location.href=API+"/admin/auth/login"; };
-$("logoutBtn").onclick=async()=>{ await api("/admin/auth/logout",{method:"POST"}).catch(()=>{}); location.reload(); };
+$("logoutBtn").onclick=async()=>{ await api("/admin/auth/logout",{method:"POST"}).catch(()=>{}); adminToken=""; try{localStorage.removeItem("carti_admin_token");}catch(e){} location.reload(); };
 
 document.addEventListener("click",(e)=>{ const b=e.target.closest("[data-kick],[data-delchat],[data-savenew],[data-delnew],[data-saveorig]"); if(!b)return;
   if(b.dataset.kick) kick(b.dataset.kick,b.dataset.name);
