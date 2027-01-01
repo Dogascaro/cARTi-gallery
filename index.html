@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>C[art]i Gallery</title>
-<link rel="icon" type="image/png" href="favicon.png">
-<link rel="apple-touch-icon" href="favicon.png">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/favicon.png">
 <meta name="description" content="Galeri seni 3D neo-ekspresionis berisi 46 lukisan coretan liar, dijelajahi bersama Ucup.">
 <style>
 @font-face{font-family:"Permanent Marker";src:url("assets/identity/permanent-marker.woff2") format("woff2");font-weight:400;font-display:swap}
@@ -113,6 +113,12 @@ button{font:inherit;cursor:pointer;color:inherit}
 #detailMeta{color:var(--ink-dim);font-size:13.5px}
 .detailNav{display:flex;gap:9px;margin-top:17px;flex-wrap:wrap;justify-content:center}
 .detailNav button{background:rgba(244,241,234,.07);border:1px solid var(--line);border-radius:999px;padding:11px 18px;min-height:48px;font-size:14px;font-weight:600;color:var(--ink);transition:transform .15s ease-out}
+.detailSocial{display:flex;gap:9px;margin-top:14px;flex-wrap:wrap;justify-content:center}
+.detailSocial button{display:inline-flex;align-items:center;gap:7px;background:rgba(244,241,234,.07);border:1px solid var(--line);border-radius:999px;padding:11px 18px;min-height:48px;font-size:14px;font-weight:600;color:var(--ink);transition:transform .15s ease-out,background .15s}
+.detailSocial button svg{width:18px;height:18px}
+.detailSocial button.on{background:#c1271b;border-color:#c1271b;color:#fff}
+.detailSocial button.saved{background:var(--ink);color:#171410;border-color:var(--ink)}
+.detailSocial .cnt{font-variant-numeric:tabular-nums;opacity:.85}
 .detailNav #focusBtn{background:var(--ink);color:#171410;border-color:var(--ink);font-weight:700}
 .detailClose{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:3}
 #entry{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))) calc(14px + env(safe-area-inset-left));background:rgba(7,9,17,.92);backdrop-filter:blur(6px)}
@@ -353,6 +359,11 @@ button:focus-visible{outline:2px solid #e0a458;outline-offset:2px}
       <span id="detailMeta"></span>
     </figcaption>
   </figure>
+  <div class="detailSocial">
+    <button id="loveBtn" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12.6 12 20l-7.5-7.4A5 5 0 1 1 12 6.2a5 5 0 1 1 7.5 6.4Z"/></svg>Love <span class="cnt" id="loveCount">0</span></button>
+    <button id="saveBtn" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21Z"/></svg><span id="saveLabel">Simpan</span></button>
+    <button id="shareBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="m8.7 10.7 6.6-3.4M8.7 13.3l6.6 3.4"/></svg>Share <span class="cnt" id="shareCount">0</span></button>
+  </div>
   <div class="detailNav">
     <button id="prevBtn" type="button">← Sebelumnya</button>
     <button id="focusBtn" type="button">Datangi lukisan</button>
@@ -1075,6 +1086,40 @@ function galleryConfigBase() {
   return (mp && /^wss?:\/\/(localhost|127\.0\.0\.1)/.test(mp))
     ? mp.replace(/^ws/, 'http') : ADMIN_API;
 }
+// ---------- Love / Simpan / Share (identitas anonim persisten) ----------
+const visitorId = (() => {
+  try {
+    let v = localStorage.getItem('carti_visitor_id');
+    if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : 'v' + Date.now() + Math.random().toString(36).slice(2)); localStorage.setItem('carti_visitor_id', v); }
+    return v;
+  } catch (e) { return 'anon-' + Math.random().toString(36).slice(2, 14); }
+})();
+const loadSet = (k) => { try { return new Set(JSON.parse(localStorage.getItem(k) || '[]')); } catch (e) { return new Set(); } };
+const lovedSet = loadSet('carti_loved');
+const savedSet = loadSet('carti_saved');
+const persistSet = (k, set) => { try { localStorage.setItem(k, JSON.stringify([...set])); } catch (e) {} };
+let socialCounts = {}; // paintingId -> {love,save,share} dari server
+const countsFor = (id) => socialCounts[id] || { love: 0, save: 0, share: 0 };
+async function postSocial(painting, kind, on) {
+  try {
+    const res = await fetch(galleryConfigBase() + '/social', { method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ painting: String(painting), visitor: visitorId, kind, on }) });
+    if (res.ok) { const d = await res.json(); if (d.counts) socialCounts[painting] = d.counts; }
+  } catch (e) { /* offline: pilihan lokal tetap tersimpan */ }
+}
+function refreshDetailSocial() {
+  const p = paintings[detailIndex]; if (!p) return;
+  const c = countsFor(p.id);
+  $('loveCount').textContent = c.love;
+  $('shareCount').textContent = c.share;
+  const loved = lovedSet.has(String(p.id)), saved = savedSet.has(String(p.id));
+  $('loveBtn').classList.toggle('on', loved);
+  $('loveBtn').setAttribute('aria-pressed', String(loved));
+  $('saveBtn').classList.toggle('saved', saved);
+  $('saveBtn').setAttribute('aria-pressed', String(saved));
+  $('saveLabel').textContent = saved ? 'Tersimpan' : 'Simpan';
+}
 async function applyGalleryConfig(cfgIn) {
   try {
     let cfg = cfgIn;
@@ -1106,10 +1151,11 @@ async function applyGalleryConfig(cfgIn) {
     // Susun ulang daftar lukisan tampil dari data dasar + konfigurasi:
     // yang dihapus (deleted) / disembunyikan tidak ikut, sisanya ditata
     // ulang jaraknya rata oleh layoutPaintings().
-    const meta = Object.fromEntries((cfg.meta || []).map(m => [m.painting_id, m]));
+    if (cfg.social) socialCounts = cfg.social;
+    const meta = Object.fromEntries((cfg.meta || []).map(m => [String(m.painting_id), m]));
     const visible = [];
     for (const bp of BASE_PAINTINGS) {
-      const m = meta[bp.id];
+      const m = meta[String(bp.id)];
       if (m && (m.deleted || m.hidden)) continue;
       const p = { ...bp };
       if (m) {
@@ -1145,6 +1191,8 @@ async function applyGalleryConfig(cfgIn) {
       if (det && !paintings.length) det.classList.add('hidden');
     }
     buildCatalog();
+    if (typeof focusedPainting !== 'undefined' && focusedPainting) showFocusChip(focusedPainting);
+    if (typeof detailIndex !== 'undefined') refreshDetailSocial();
     if (typeof rebuildPaintings3D === 'function') rebuildPaintings3D();
   } catch (e) { /* server mati: fallback lukisan yang sedang tampil */ }
 }
@@ -1185,23 +1233,28 @@ function buildCatalog() {
     filters.appendChild(b);
   };
   mk('Semua · ' + paintings.length, -1);
+  mk('Simpanan · ' + paintings.filter(p => savedSet.has(String(p.id))).length, -2);
   rooms.forEach((r, i) => mk(`${i + 1}. ${ROOM_TITLES[i]} · ${paintings.filter(p => p.room === i).length}`, i));
   const grid = $('catalogGrid');
   grid.innerHTML = '';
   let shown = 0;
   paintings.forEach((p, i) => {
     if (catalogFilter >= 0 && p.room !== catalogFilter) return;
+    if (catalogFilter === -2 && !savedSet.has(String(p.id))) return;
     shown++;
     const card = document.createElement('button');
     card.className = 'card' + (i === detailIndex && focusedPainting === p ? ' selected' : '');
     card.type = 'button';
     card.dataset.paintingId = p.id;
     card.setAttribute('aria-label', `Lukisan nomor ${p.id}, Ruang ${p.room + 1} ${ROOM_TITLES[p.room]}`);
-    card.innerHTML = `<img loading="lazy" src="${p.wall}" alt="${p.title || ('Lukisan nomor ' + p.id)}"><div><strong>${p.title || ('No. ' + p.id)}</strong><span>Ruang ${p.room + 1} · ${ROOM_TITLES[p.room]}</span><small>${p.description || p.roomName}</small></div>`;
+    const escT = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    card.innerHTML = `<img loading="lazy" src="${p.wall}" alt="${escT(p.title || ('Lukisan nomor ' + p.id))}"><div><strong>${escT(p.title || ('No. ' + p.id))}</strong><span>Ruang ${p.room + 1} · ${ROOM_TITLES[p.room]}${countsFor(p.id).love ? ' · ♥ ' + countsFor(p.id).love : ''}</span><small>${escT(p.description || p.roomName)}</small></div>`;
     card.onclick = () => openDetail(i);
     grid.appendChild(card);
   });
-  $('catalogCount').textContent = catalogFilter < 0
+  $('catalogCount').textContent = catalogFilter === -2
+    ? (shown ? shown + ' lukisan tersimpan · tap buat lihat detailnya' : 'Belum ada simpanan. Buka lukisan lalu tap Simpan.')
+    : catalogFilter < 0
     ? paintings.length + ' lukisan · tap buat lihat detailnya'
     : `${shown} lukisan di Ruang ${catalogFilter + 1} · tap buat lihat detailnya`;
 }
@@ -1214,9 +1267,46 @@ function openDetail(i, fromWorld = false) {
   $('detailTitle').textContent = p.title || `Lukisan No. ${p.id}`;
   $('detailMeta').textContent = `Ruang ${p.room + 1} · ${ROOM_TITLES[p.room]} — ${p.description || p.roomName}`;
   $('detail').classList.remove('hidden');
+  refreshDetailSocial();
 }
 $('prevBtn').onclick = () => openDetail(detailIndex - 1, detailFromWorld);
 $('nextBtn').onclick = () => openDetail(detailIndex + 1, detailFromWorld);
+$('loveBtn').onclick = async () => {
+  const p = paintings[detailIndex]; if (!p) return;
+  const id = String(p.id), on = !lovedSet.has(id);
+  if (on) lovedSet.add(id); else lovedSet.delete(id);
+  persistSet('carti_loved', lovedSet);
+  const c = countsFor(id); socialCounts[id] = { ...c, love: Math.max(0, c.love + (on ? 1 : -1)) };
+  refreshDetailSocial(); buildCatalog();
+  await postSocial(id, 'love', on); refreshDetailSocial();
+};
+$('saveBtn').onclick = async () => {
+  const p = paintings[detailIndex]; if (!p) return;
+  const id = String(p.id), on = !savedSet.has(id);
+  if (on) savedSet.add(id); else savedSet.delete(id);
+  persistSet('carti_saved', savedSet);
+  refreshDetailSocial(); buildCatalog();
+  await postSocial(id, 'save', on); refreshDetailSocial();
+};
+$('shareBtn').onclick = async () => {
+  const p = paintings[detailIndex]; if (!p) return;
+  const url = location.origin + location.pathname + '?lukisan=' + encodeURIComponent(p.id);
+  const title = (p.title || ('Lukisan No. ' + p.id)) + ' — C[art]i Gallery';
+  let shared = false;
+  if (navigator.share) {
+    try { await navigator.share({ title, text: title, url }); shared = true; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  if (!shared) {
+    try { await navigator.clipboard.writeText(url); shared = true; $('shareBtn').lastChild.textContent = 'Tautan disalin'; setTimeout(refreshDetailSocial, 1800); }
+    catch (e) { prompt('Salin tautan lukisan ini:', url); shared = true; }
+  }
+  if (shared) {
+    const c = countsFor(p.id); socialCounts[p.id] = { ...c, share: c.share + 1 };
+    refreshDetailSocial();
+    await postSocial(String(p.id), 'share', true); refreshDetailSocial();
+  }
+};
 $('focusBtn').onclick = () => { $('detail').classList.add('hidden'); $('catalog').classList.add('hidden'); detailFromWorld = false; camReturn = null; camHold = null; clearPaintingFocus(); focusPainting(paintings[detailIndex], true); };
 $('detailCatalogBtn').onclick = () => {
   const p = paintings[detailIndex];
@@ -2431,7 +2521,7 @@ function buildSpotlightFixtures() {
   });
 }
 function labelTexture(p) {
-  const seed = [...p.id].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7);
+  const seed = [...String(p.id)].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7);
   const rnd = seededRandom(seed * 977 + 13);
   const variant = seed % 4; // 0 bengkok, 1 retak, 2 sobek, 3 miring kumuh
   const c = document.createElement('canvas'); c.width = 320; c.height = 96;
@@ -2467,7 +2557,15 @@ function labelTexture(p) {
   g.save();
   g.translate(160, 50); g.rotate((rnd() - .5) * .05);
   g.fillStyle = '#171008'; g.textAlign = 'center';
-  g.font = '34px "Permanent Marker", cursive'; g.fillText(`No. ${p.id}`, 0, -4);
+  // Judul dari admin (p.title) yang tampil di papan; "No. id" hanya bila
+  // judul kosong. Font menyusut supaya judul panjang tetap muat.
+  const labelTitle = (p.title && String(p.title).trim()) || `No. ${p.id}`;
+  let labelSize = 34;
+  g.font = `${labelSize}px "Permanent Marker", cursive`;
+  while (g.measureText(labelTitle).width > 286 && labelSize > 15) { labelSize -= 2; g.font = `${labelSize}px "Permanent Marker", cursive`; }
+  let shownTitle = labelTitle;
+  while (g.measureText(shownTitle).width > 286 && shownTitle.length > 4) shownTitle = shownTitle.slice(0, -2).trimEnd() + '…';
+  g.fillText(shownTitle, 0, -4);
   g.font = '21px "Permanent Marker", cursive'; g.fillStyle = '#1d4e9e';
   g.fillText(`Ruang ${p.room + 1}`, 0, 26);
   g.restore();
@@ -2553,6 +2651,14 @@ async function init() {
 
   try { await Promise.race([document.fonts.load('64px "Permanent Marker"'), new Promise(r => setTimeout(r, 900))]); } catch (e) {}
   await applyGalleryConfig();
+  // Deep link share: ?lukisan=<id> membuka detail lukisan itu langsung.
+  try {
+    const deepId = new URLSearchParams(location.search).get('lukisan');
+    if (deepId) {
+      const di = paintings.findIndex(p => String(p.id) === deepId);
+      if (di >= 0) openDetail(di);
+    }
+  } catch (e) {}
   buildRooms();
   buildPaintings();
   buildSpotlightFixtures();
@@ -7486,6 +7592,9 @@ class MultiplayerClient {
         }
         break;
       }
+      case 'social':
+        if (msg.painting && msg.counts) { socialCounts[msg.painting] = msg.counts; refreshDetailSocial(); }
+        break;
       case 'config':
         // Admin mengubah lukisan: dinding ditata ulang realtime.
         if (msg.config) applyGalleryConfig(msg.config);
