@@ -224,11 +224,13 @@ input[type=checkbox]{width:19px;height:19px;min-height:0;accent-color:var(--acce
   
 </section>
   <section id="tab-lukisan" class="hidden">
-<div class="secHead"><p>Kelola art baru dan 46 lukisan asli: judul, deskripsi, ruangan, urutan, sembunyi.</p></div>
+<div class="secHead"><p>Kelola art baru dan 46 lukisan asli: judul, deskripsi, ruangan, urutan, sembunyi, hapus. Setiap perubahan langsung berlaku realtime di galeri dan jarak lukisan di dinding ditata ulang otomatis supaya rata.</p></div>
 
-    <h3>Art baru dari admin</h3><div class="grid" id="newArtGrid"></div>
+    <h3>Art baru dari admin</h3>
+    <p class="note" style="margin:-6px 0 16px">Hapus art baru = permanen, gambarnya ikut terhapus dan tidak bisa dipulihkan.</p>
+    <div class="grid" id="newArtGrid"></div>
     <h3 style="margin-top:32px">46 lukisan asli</h3>
-    <p class="note" style="margin:-6px 0 16px">Angka urutan kecil tampil duluan di ruangan itu.</p>
+    <p class="note" style="margin:-6px 0 16px">Angka urutan kecil tampil duluan di ruangan itu. Hapus lukisan asli = disembunyikan dari galeri tapi bisa dipulihkan kapan saja dengan tombol Pulihkan, file aslinya tidak hilang.</p>
     <div class="grid" id="origGrid"></div>
   
 </section>
@@ -336,23 +338,30 @@ async function loadArtworks(){
     <div class="row"><input id="na-s-${a.id}" type="number" value="${a.sort}" title="Urutan">
     <label style="margin:0"><input type="checkbox" id="na-h-${a.id}" ${a.hidden?"checked":""} > Sembunyi</label></div>
     <div class="row"><button class="btn primary" data-savenew="${a.id}">Simpan</button>
-    <button class="btn danger" data-delnew="${a.id}">Hapus</button></div></div>`).join("")
+    <button class="btn danger" data-delnew="${a.id}" data-title="${esc(a.title)}">Hapus permanen</button></div></div>`).join("")
     ||'<p class="note">Belum ada art baru. Tambah lewat tab Tambah Art.</p>';
   const meta=Object.fromEntries(d.meta.map(m=>[m.painting_id,m]));
-  $("origGrid").innerHTML=ORIG.map(p=>{ const m=meta[p.id]||{}; return `<div class="art">
+  $("origGrid").innerHTML=ORIG.map(p=>{ const m=meta[p.id]||{}; const del=Boolean(m.deleted); return `<div class="art" ${del?'style="opacity:.55"':""}>
     <img src="../assets/paintings/wall/${p.id}.webp" alt="Lukisan No. ${p.id}" loading="lazy">
+    ${del?'<p class="note" style="margin:8px 0 0"><b>Sudah dihapus dari galeri.</b> Bisa dipulihkan.</p>':""}
     <label>Judul (kosong = No. ${p.id})</label><input id="o-t-${p.id}" value="${esc(m.title||"")}">
     <label>Deskripsi</label><input id="o-d-${p.id}" value="${esc(m.description||"")}">
     <label>Ruangan</label><select id="o-r-${p.id}">${roomOptions(m.room??p.room)}</select>
     <div class="row"><input id="o-s-${p.id}" type="number" value="${m.sort??""}" placeholder="Urutan" title="Urutan">
     <label style="margin:0"><input type="checkbox" id="o-h-${p.id}" ${m.hidden?"checked":""} > Sembunyi</label></div>
-    <div class="row"><button class="btn primary" data-saveorig="${p.id}">Simpan</button></div></div>`; }).join("");
+    <div class="row"><button class="btn primary" data-saveorig="${p.id}">Simpan</button>
+    ${del?`<button class="btn" data-restoreorig="${p.id}">Pulihkan</button>`
+         :`<button class="btn danger" data-delorig="${p.id}" data-title="${esc(m.title||("Lukisan No. "+p.id))}">Hapus</button>`}</div></div>`; }).join("");
 }
 window.saveNewArt=async(id)=>{ await api("/admin/api/artworks/"+id,{method:"PUT",body:JSON.stringify({
   title:$("na-t-"+id).value,description:$("na-d-"+id).value,room:Number($("na-r-"+id).value),
   sort:Number($("na-s-"+id).value)||0,hidden:$("na-h-"+id).checked})}); toast("Art disimpan"); };
-window.delNewArt=async(id)=>{ if(!confirm("Hapus art ini selamanya?"))return;
-  await api("/admin/api/artworks/"+id,{method:"DELETE"}); toast("Art dihapus"); loadArtworks(); };
+window.delNewArt=async(id,title)=>{ if(!confirm('Hapus permanen art "'+(title||id)+'"? Gambarnya ikut terhapus dan tidak bisa dipulihkan. Lukisan langsung hilang dari galeri dan dinding ditata ulang.'))return;
+  await api("/admin/api/artworks/"+id,{method:"DELETE"}); toast("Art dihapus permanen"); loadArtworks(); };
+window.delOrig=async(id,title)=>{ if(!confirm('Hapus "'+(title||("Lukisan No. "+id))+'" dari galeri? Lukisan langsung hilang dari dinding dan katalog pengunjung online, jarak lukisan lain ditata ulang rata. Ini bisa dipulihkan kapan saja dari tab ini.'))return;
+  await api("/admin/api/meta/"+encodeURIComponent(id)+"/delete",{method:"POST",body:"{}"}); toast("Lukisan No. "+id+" dihapus dari galeri"); loadArtworks(); };
+window.restoreOrig=async(id)=>{ await api("/admin/api/meta/"+encodeURIComponent(id)+"/restore",{method:"POST",body:"{}"});
+  toast("Lukisan No. "+id+" dipulihkan ke galeri"); loadArtworks(); };
 window.saveOrig=async(id)=>{ const s=$("o-s-"+id).value; await api("/admin/api/meta",{method:"PUT",body:JSON.stringify({
   painting_id:id,title:$("o-t-"+id).value,description:$("o-d-"+id).value,room:Number($("o-r-"+id).value),
   sort:s===""?null:Number(s),hidden:$("o-h-"+id).checked})}); toast("Lukisan No. "+id+" disimpan"); };
@@ -390,11 +399,13 @@ $("exportChats").onclick=()=>downloadCsv("chat-carti.csv",
 $("loginBtn").onclick=()=>{ location.href=API+"/admin/auth/login"; };
 $("logoutBtn").onclick=async()=>{ await api("/admin/auth/logout",{method:"POST"}).catch(()=>{}); adminToken=""; try{localStorage.removeItem("carti_admin_token");}catch(e){} location.reload(); };
 
-document.addEventListener("click",(e)=>{ const b=e.target.closest("[data-kick],[data-delchat],[data-savenew],[data-delnew],[data-saveorig]"); if(!b)return;
+document.addEventListener("click",(e)=>{ const b=e.target.closest("[data-kick],[data-delchat],[data-savenew],[data-delnew],[data-saveorig],[data-delorig],[data-restoreorig]"); if(!b)return;
   if(b.dataset.kick) kick(b.dataset.kick,b.dataset.name);
   else if(b.dataset.delchat) delChat(Number(b.dataset.delchat));
   else if(b.dataset.savenew) saveNewArt(Number(b.dataset.savenew));
-  else if(b.dataset.delnew) delNewArt(Number(b.dataset.delnew));
+  else if(b.dataset.delnew) delNewArt(Number(b.dataset.delnew),b.dataset.title);
+  else if(b.dataset.delorig) delOrig(b.dataset.delorig,b.dataset.title);
+  else if(b.dataset.restoreorig) restoreOrig(b.dataset.restoreorig);
   else if(b.dataset.saveorig) saveOrig(b.dataset.saveorig); });
 const loaders={statistik:loadOverview,kunjungan:loadVisits,chat:loadChats,lukisan:loadArtworks,moderasi:loadOverview,atur:loadOverview};
 const SECTION_LABEL={statistik:"Statistik",kunjungan:"Kunjungan",chat:"Chat",art:"Tambah Art",lukisan:"Lukisan",moderasi:"Moderasi",atur:"Pengaturan"};
